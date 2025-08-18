@@ -22,7 +22,7 @@ interface HeaderProps {
 }
 
 export function Header({ addAudio }: HeaderProps) {
-  const { user, isAdmin, signOut } = useAuth();
+  const { user, signOut } = useAuth();
   return (
     <header className="sticky top-0 z-40 w-full border-b bg-background/80 backdrop-blur-sm">
       <div className="container mx-auto flex h-16 items-center justify-between px-4 md:px-6">
@@ -43,7 +43,7 @@ export function Header({ addAudio }: HeaderProps) {
             </Button>
             </UploadAudioDialog>
 
-            {user ? (
+            {user && (
                  <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button variant="ghost" className="relative h-8 w-8 rounded-full">
@@ -69,10 +69,6 @@ export function Header({ addAudio }: HeaderProps) {
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
-            ) : (
-                <Button asChild variant="secondary">
-                    <Link href="/admin">Admin Login</Link>
-                </Button>
             )}
 
         </div>
