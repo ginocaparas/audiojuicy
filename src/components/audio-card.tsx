@@ -3,7 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Badge } from '@/components/ui/badge';
 import { AudioPlayer } from '@/components/audio-player';
 import type { AudioData } from '@/app/page';
-import { Tag, Download, FileType, Loader2, Trash2 } from 'lucide-react';
+import { Tag, Download, FileType, Loader2, Trash2, Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -22,11 +22,13 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { storage } from '@/lib/firebase';
+import { storage, db } from '@/lib/firebase';
 import { ref, deleteObject } from 'firebase/storage';
+import { doc, deleteDoc } from 'firebase/firestore';
 import { audioBufferToWav } from '@/lib/wav-encoder';
+import { useAuth } from '@/hooks/use-auth';
+
 
 interface AudioCardProps {
   audio: AudioData;
@@ -38,7 +40,9 @@ const audioContext = typeof window !== 'undefined' ? new window.AudioContext() :
 export function AudioCard({ audio, deleteAudioFromList }: AudioCardProps) {
   const [isDownloading, setIsDownloading] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
   const { toast } = useToast();
+  const { isAdmin } = useAuth();
 
   const handleDownload = async () => {
     if (!audioContext) {
@@ -72,23 +76,37 @@ export function AudioCard({ audio, deleteAudioFromList }: AudioCardProps) {
   const handleDelete = async () => {
     setIsDeleting(true);
     try {
-        const fileRef = ref(storage, audio.id);
+        const fileRef = ref(storage, audio.storagePath);
         await deleteObject(fileRef);
+
+        await deleteDoc(doc(db, 'audio', audio.id));
+
         deleteAudioFromList(audio.id);
         toast({ title: 'Success', description: 'Audio whisper deleted.' });
     } catch(error) {
         console.error("Delete error:", error);
-        toast({ variant: 'destructive', title: 'Delete failed', description: 'Could not delete audio from server.' });
+        toast({ variant: 'destructive', title: 'Delete failed', description: 'Could not delete audio.' });
+    } finally {
         setIsDeleting(false);
     }
   }
+
+  const isTruncated = audio.description.length > 100;
+  const descriptionText = isTruncated && !isExpanded ? `${audio.description.substring(0, 100)}...` : audio.description;
 
 
   return (
     <Card className="flex flex-col bg-card/50">
       <CardHeader>
         <CardTitle>{audio.title}</CardTitle>
-        <CardDescription>{audio.description}</CardDescription>
+        <CardDescription>
+            {descriptionText}
+            {isTruncated && (
+                 <Button variant="link" className="p-0 h-auto ml-1" onClick={() => setIsExpanded(!isExpanded)}>
+                    {isExpanded ? 'See Less' : 'See More'}
+                </Button>
+            )}
+        </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col flex-grow gap-4">
         <div className="flex flex-wrap gap-2 items-center">
@@ -117,25 +135,27 @@ export function AudioCard({ audio, deleteAudioFromList }: AudioCardProps) {
             </DropdownMenuContent>
         </DropdownMenu>
 
-        <AlertDialog>
-            <AlertDialogTrigger asChild>
-                <Button variant="destructive" size="sm" disabled={isDeleting}>
-                    {isDeleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                <AlertDialogDescription>
-                    This action cannot be undone. This will permanently delete this audio whisper from the servers.
-                </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={handleDelete}>Delete</AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
+        {isAdmin && (
+            <AlertDialog>
+                <AlertDialogTrigger asChild>
+                    <Button variant="destructive" size="sm" disabled={isDeleting}>
+                        {isDeleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                    </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        This action cannot be undone. This will permanently delete this audio whisper from the servers.
+                    </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleDelete}>Delete</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        )}
       </CardFooter>
     </Card>
   );

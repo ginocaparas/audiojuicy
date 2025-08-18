@@ -1,24 +1,51 @@
 
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Header } from '@/components/header';
 import { AudioCard } from '@/components/audio-card';
 import { Input } from '@/components/ui/input';
 import { Search } from 'lucide-react';
 import Image from 'next/image';
+import { collection, getDocs, orderBy, query } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { Skeleton } from '@/components/ui/skeleton';
 
 export interface AudioData {
-  id: string;
+  id: string; // The document ID from Firestore
   title: string;
   description: string;
   tags: string[];
   url: string;
+  storagePath: string; // The path in Firebase Storage
+  createdAt: any;
 }
 
 export default function Home() {
   const [audioList, setAudioList] = useState<AudioData[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchAudio = async () => {
+      try {
+        const audioCollection = collection(db, 'audio');
+        const q = query(audioCollection, orderBy('createdAt', 'desc'));
+        const querySnapshot = await getDocs(q);
+        const fetchedAudio = querySnapshot.docs.map(doc => ({
+          id: doc.id,
+          ...doc.data(),
+        } as AudioData));
+        setAudioList(fetchedAudio);
+      } catch (error) {
+        console.error("Error fetching audio files:", error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchAudio();
+  }, []);
+
 
   const addAudio = (newAudio: AudioData) => {
     setAudioList(prevList => [newAudio, ...prevList]);
@@ -55,7 +82,13 @@ export default function Home() {
               />
             </div>
           </div>
-          {filteredAudioList.length > 0 ? (
+          {isLoading ? (
+             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <CardSkeleton key={i} />
+                ))}
+             </div>
+          ) : filteredAudioList.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredAudioList.map(audio => (
                 <AudioCard key={audio.id} audio={audio} deleteAudioFromList={deleteAudioFromList} />
@@ -82,4 +115,17 @@ export default function Home() {
       </footer>
     </div>
   );
+}
+
+
+function CardSkeleton() {
+  return (
+    <div className="flex flex-col space-y-3">
+      <Skeleton className="h-[125px] w-full rounded-xl" />
+      <div className="space-y-2">
+        <Skeleton className="h-4 w-[250px]" />
+        <Skeleton className="h-4 w-[200px]" />
+      </div>
+    </div>
+  )
 }

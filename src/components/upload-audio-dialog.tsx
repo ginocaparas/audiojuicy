@@ -11,8 +11,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog';
+import { DialogTrigger } from '@radix-ui/react-dialog';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
@@ -20,8 +20,10 @@ import { Badge } from '@/components/ui/badge';
 import { getAITags } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import type { AudioData } from '@/app/page';
-import { storage } from '@/lib/firebase';
+import { storage, db } from '@/lib/firebase';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+
 
 interface UploadAudioDialogProps {
   children: ReactNode;
@@ -46,11 +48,13 @@ const blobToDataURL = (blob: Blob): Promise<string> => {
 };
 
 const RECORDING_LIMIT_MS = 15 * 60 * 1000; // 15 minutes
+const URL_REGEX = /(((https?:\/\/)|(www\.))[^\s]+)/g;
 
 export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps) {
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [descriptionError, setDescriptionError] = useState('');
   const [tags, setTags] = useState<string[]>([]);
   const [newTag, setNewTag] = useState('');
   const [recordingState, setRecordingState] = useState<RecordingState>('idle');
@@ -62,6 +66,16 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
   const streamRef = useRef<MediaStream | null>(null);
   const recordingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const { toast } = useToast();
+  
+  const handleDescriptionChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const value = e.target.value;
+    setDescription(value);
+    if (URL_REGEX.test(value)) {
+        setDescriptionError('URLs are not allowed in the description.');
+    } else {
+        setDescriptionError('');
+    }
+  }
 
   const startRecording = async () => {
     try {
@@ -170,31 +184,43 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
     if(recordingState === 'recorded' && audioDataUri && description) {
         handleGenerateTags();
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recordingState, audioDataUri, description]);
 
   const handleSubmit = async () => {
-    if (!audioBlob || !title || !description || tags.length === 0) {
+    if (!audioBlob || !title || !description || tags.length === 0 || descriptionError) {
       toast({
           variant: 'destructive',
-          title: 'Missing fields',
-          description: 'Please fill out all fields and add at least one tag.'
+          title: 'Missing or invalid fields',
+          description: 'Please fill out all fields, add at least one tag, and ensure the description contains no URLs.'
       });
       return;
     }
     setRecordingState('uploading');
 
     try {
-      const filePath = `audio/${new Date().toISOString()}.webm`;
-      const storageRef = ref(storage, filePath);
-      const snapshot = await uploadBytes(storageRef, audioBlob);
-      const downloadURL = await getDownloadURL(snapshot.ref);
+      const storagePath = `audio/${new Date().toISOString()}.webm`;
+      const storageRef = ref(storage, storagePath);
+      await uploadBytes(storageRef, audioBlob);
+      const downloadURL = await getDownloadURL(storageRef);
 
-      addAudio({
-        id: filePath, // Use file path as ID for deletion
+      const docRef = await addDoc(collection(db, 'audio'), {
         title,
         description,
         tags,
         url: downloadURL,
+        storagePath,
+        createdAt: serverTimestamp(),
+      });
+
+      addAudio({
+        id: docRef.id,
+        title,
+        description,
+        tags,
+        url: downloadURL,
+        storagePath,
+        createdAt: new Date(),
       });
       
       setOpen(false);
@@ -229,6 +255,7 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
       
       setTitle('');
       setDescription('');
+      setDescriptionError('');
       setTags([]);
       setNewTag('');
       setAudioDataUri(null);
@@ -263,7 +290,17 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
             <Label htmlFor="description" className="text-right">
               Description
             </Label>
-            <Textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} className="col-span-3" placeholder="A short description..." />
+            <div className="col-span-3">
+              <Textarea 
+                id="description" 
+                value={description} 
+                onChange={handleDescriptionChange}
+                className="col-span-3" 
+                placeholder="A short description..."
+                maxLength={500}
+               />
+              {descriptionError && <p className="text-xs text-destructive mt-1">{descriptionError}</p>}
+             </div>
           </div>
           <div className="grid grid-cols-4 items-center gap-4">
             <Label className="text-right">
@@ -324,7 +361,7 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
         <DialogFooter>
           <Button
             onClick={handleSubmit}
-            disabled={recordingState !== 'recorded' || !title || !description || tags.length === 0}
+            disabled={recordingState !== 'recorded' || !title || !description || tags.length === 0 || !!descriptionError}
           >
             {recordingState === 'uploading' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UploadCloud className="mr-2 h-4 w-4" />}
             Upload Anonymously
