@@ -12,7 +12,6 @@ const firebaseConfig = {
   apiKey: 'AIzaSyCzkSgFznNU28DDU7dGDafqYFCwApC55JI',
   authDomain: 'audiojuicy-v1a.firebaseapp.com',
   messagingSenderId: '962056902526',
-  measurementId: '',
 };
 
 // Initialize Firebase
