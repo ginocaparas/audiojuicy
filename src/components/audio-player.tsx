@@ -186,19 +186,18 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
 
   return (
     <div className="flex w-full flex-col gap-2 rounded-lg bg-background p-3">
-      <div className="flex items-center gap-4">
-        <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" onClick={() => handleSkip(-10)} disabled={isLoading}>
-                <Rewind className="h-5 w-5" />
-            </Button>
-            <Button variant="ghost" size="icon" onClick={togglePlayPause} className="h-12 w-12 bg-accent/20 hover:bg-accent/30 rounded-full" disabled={isLoading}>
-                {isLoading ? <Loader2 className="h-6 w-6 text-accent animate-spin" /> : (isPlaying ? <Pause className="h-6 w-6 text-accent" /> : <Play className="h-6 w-6 text-accent" />) }
-            </Button>
-            <Button variant="ghost" size="icon" onClick={() => handleSkip(10)} disabled={isLoading}>
-                <FastForward className="h-5 w-5" />
-            </Button>
-        </div>
-        <div className="flex-1 flex items-center gap-2">
+      <div className="flex items-center justify-center gap-2">
+          <Button variant="ghost" size="icon" onClick={() => handleSkip(-10)} disabled={isLoading}>
+              <Rewind className="h-5 w-5" />
+          </Button>
+          <Button variant="ghost" size="icon" onClick={togglePlayPause} className="h-12 w-12 bg-accent/20 hover:bg-accent/30 rounded-full" disabled={isLoading}>
+              {isLoading ? <Loader2 className="h-6 w-6 text-accent animate-spin" /> : (isPlaying ? <Pause className="h-6 w-6 text-accent" /> : <Play className="h-6 w-6 text-accent" />) }
+          </Button>
+          <Button variant="ghost" size="icon" onClick={() => handleSkip(10)} disabled={isLoading}>
+              <FastForward className="h-5 w-5" />
+          </Button>
+      </div>
+       <div className="flex flex-1 items-center gap-2">
             <span className="text-xs text-muted-foreground w-12 text-center">{formatTime(currentTime)}</span>
             <Slider
                 value={[currentTime]}
@@ -210,7 +209,6 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
             />
             <span className="text-xs text-muted-foreground w-12 text-center">{formatTime(duration)}</span>
         </div>
-      </div>
     </div>
   );
 };
