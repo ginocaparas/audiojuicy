@@ -15,32 +15,8 @@ export interface AudioData {
   url: string;
 }
 
-const DUMMY_AUDIO_DATA: AudioData[] = [
-  {
-    id: '1',
-    title: 'Late Night Reflections',
-    description: 'Just some thoughts under the city lights. A bit of synthwave in the background.',
-    tags: ['reflection', 'night', 'synthwave', 'thoughts', 'city'],
-    url: 'https://storage.googleapis.com/stord-424800-240502-bfde-assets/misc/placeholder-audio-1.mp3'
-  },
-  {
-    id: '2',
-    title: 'Ocean Waves',
-    description: 'Relaxing sounds of the ocean. Recorded this morning.',
-    tags: ['ocean', 'waves', 'relaxing', 'nature', 'asmr'],
-    url: 'https://storage.googleapis.com/stord-424800-240502-bfde-assets/misc/placeholder-audio-2.mp3'
-  },
-  {
-    id: '3',
-    title: 'My Cat Purring',
-    description: 'For all the cat lovers out there. This is my cat, Mittens, purring loudly.',
-    tags: ['cat', 'purring', 'cute', 'animals', 'relaxing'],
-    url: 'https://storage.googleapis.com/stord-424800-240502-bfde-assets/misc/placeholder-audio-3.mp3'
-  }
-];
-
 export default function Home() {
-  const [audioList, setAudioList] = useState<AudioData[]>(DUMMY_AUDIO_DATA);
+  const [audioList, setAudioList] = useState<AudioData[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
 
   const addAudio = (newAudio: AudioData) => {
@@ -87,7 +63,7 @@ export default function Home() {
                  </div>
                  <h2 className="mt-6 text-2xl font-semibold">No Whispers Found</h2>
                  <p className="mt-2 text-muted-foreground">
-                    Your search for "{searchTerm}" didn't return any results. Try a different keyword.
+                    It's quiet in here. Be the first to upload an audio whisper.
                  </p>
             </div>
           )}
@@ -95,7 +71,8 @@ export default function Home() {
       </main>
       <footer className="py-6 px-4 md:px-6 border-t">
         <div className="container mx-auto text-center text-sm text-muted-foreground">
-          AudioJuicy - Share your voice, stay anonymous.
+          <p>AudioJuicy - Share your voice, stay anonymous.</p>
+          <p className="mt-1">All uploads are automatically deleted after 7 days.</p>
         </div>
       </footer>
     </div>
