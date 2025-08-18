@@ -27,7 +27,9 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
   useEffect(() => {
     // Stop any existing playback and clear state
     if (sourceRef.current) {
-      sourceRef.current.stop();
+      try {
+        sourceRef.current.stop();
+      } catch (e) { /* May already be stopped */ }
       sourceRef.current.disconnect();
     }
     if (intervalRef.current) {
@@ -45,16 +47,15 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
 
     const loadAudioData = async () => {
       try {
-        // This is the key change: fetch the data directly using a standard fetch request.
-        // This works because while <audio> tags have strict CORS, fetch() requests from scripts do not,
-        // as long as the server (Firebase Storage) allows it via a proper CORS policy.
-        // The Firebase SDK URL already includes an access token, which often bypasses certain CORS checks for GET requests.
         const response = await fetch(src);
         if (!response.ok) {
             throw new Error(`HTTP error! status: ${response.status}`);
         }
         const arrayBuffer = await response.arrayBuffer();
-        const decodedData = await audioContext.decodeAudioData(arrayBuffer);
+        // Use a new AudioContext for decoding if the shared one is suspended, to avoid issues.
+        const context = audioContext.state === 'suspended' ? new (window.AudioContext || (window as any).webkitAudioContext)() : audioContext;
+        const decodedData = await context.decodeAudioData(arrayBuffer);
+
         audioBufferRef.current = decodedData;
         setDuration(decodedData.duration);
         setIsLoading(false);
@@ -122,15 +123,13 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
     startTimer();
     
     sourceRef.current.onended = () => {
-        if(isPlaying) {
-             const manualStop = audioContext.currentTime - lastStartTime.current < duration - lastStartOffset.current - 0.1;
-             if(!manualStop) {
-                setIsPlaying(false);
-                setCurrentTime(0);
-                lastStartOffset.current = 0;
-                if(intervalRef.current) clearInterval(intervalRef.current);
-             }
-        }
+      const isStillPlaying = audioContext.currentTime - lastStartTime.current < duration - lastStartOffset.current;
+      if (!isStillPlaying) {
+        setIsPlaying(false);
+        setCurrentTime(0);
+        lastStartOffset.current = 0;
+        if (intervalRef.current) clearInterval(intervalRef.current);
+      }
     };
   };
 
@@ -150,17 +149,29 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
   
   const togglePlayPause = () => {
     if (isLoading || !audioBufferRef.current) return;
-     if (audioContext && audioContext.state === 'suspended') {
-        audioContext.resume();
-    }
-    if (isPlaying) {
-      pause();
+    
+    if (audioContext && audioContext.state === 'suspended') {
+        audioContext.resume().then(() => {
+            if (isPlaying) {
+                pause();
+            } else {
+                if (lastStartOffset.current >= duration) {
+                    lastStartOffset.current = 0;
+                    setCurrentTime(0);
+                }
+                play();
+            }
+        });
     } else {
-      if (lastStartOffset.current >= duration) {
-        lastStartOffset.current = 0;
-        setCurrentTime(0);
-      }
-      play();
+       if (isPlaying) {
+          pause();
+        } else {
+          if (lastStartOffset.current >= duration) {
+            lastStartOffset.current = 0;
+            setCurrentTime(0);
+          }
+          play();
+        }
     }
   };
 
@@ -186,7 +197,7 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
   };
 
   const formatTime = (time: number) => {
-    if (isNaN(time) || time === 0) return '00:00';
+    if (isNaN(time) || time <= 0) return '00:00';
     const minutes = Math.floor(time / 60);
     const seconds = Math.floor(time % 60);
     return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
