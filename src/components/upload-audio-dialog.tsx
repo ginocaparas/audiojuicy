@@ -192,7 +192,11 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
     const uniqueFileName = `${Date.now()}.webm`;
     const storagePath = `audio/${uniqueFileName}`;
     const storageRef = ref(storage, storagePath);
-    const uploadTask = uploadBytesResumable(storageRef, audioBlob, { contentType: 'audio/webm' });
+    
+    // Explicitly create the blob with the correct MIME type
+    const uploadableBlob = new Blob([audioBlob], { type: 'audio/webm' });
+
+    const uploadTask = uploadBytesResumable(storageRef, uploadableBlob, { contentType: 'audio/webm' });
 
     uploadTask.on('state_changed',
       (snapshot) => {
@@ -204,7 +208,7 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
         toast({
             variant: 'destructive',
             title: 'Upload Failed',
-            description: 'Could not upload your audio to the server. Please try again.',
+            description: 'Could not upload your audio to the server. Please check your storage rules.',
         });
         setRecordingState('recorded');
       },
