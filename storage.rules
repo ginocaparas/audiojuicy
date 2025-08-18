@@ -1,10 +1,10 @@
-
 rules_version = '2';
-
 service firebase.storage {
   match /b/{bucket}/o {
     match /audio/{allPaths=**} {
-      allow read, write: if true;
+      allow read;
+      // Allow writes if the resource size is less than 50MB
+      allow write: if request.resource.size < 50 * 1024 * 1024;
     }
   }
 }
