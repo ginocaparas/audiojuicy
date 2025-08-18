@@ -95,7 +95,7 @@ export function AudioList({ initialAudioList }: AudioListProps) {
       ) : (
          <div className="text-center py-16">
              <div className="inline-block rounded-full p-4">
-                 <Image src="src/app/girl01b.png" alt="Shhh" width={128} height={128} className="rounded-full" data-ai-hint="sound wave" />
+                 <Image src="/girl01b.png" alt="Shhh" width={128} height={128} className="rounded-full" data-ai-hint="sound wave" />
              </div>
              <h2 className="mt-6 text-2xl font-semibold">No Whispers Found</h2>
              <p className="mt-2 text-muted-foreground">

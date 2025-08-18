@@ -1,4 +1,3 @@
-
 'use client';
 import { LogOut, UploadCloud, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -23,7 +22,7 @@ export function Header() {
       <div className="container mx-auto flex h-16 items-center justify-between px-4 md:px-6">
         <Link href="/">
             <Image
-            src="src/app/audiojuicy-logo.png"
+            src="/audiojuicy-logo.png"
             alt="AudioJuicy Logo"
             width={150}
             height={50}
@@ -71,5 +70,3 @@ export function Header() {
     </header>
   );
 }
-
-    
