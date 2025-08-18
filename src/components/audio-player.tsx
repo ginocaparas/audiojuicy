@@ -18,44 +18,40 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
 
   useEffect(() => {
     const audio = audioRef.current;
-    if (audio) {
-      // Reset state for new source
-      setIsLoading(true);
-      setIsPlaying(false);
-      setCurrentTime(0);
-      setDuration(0);
-      
-      // Explicitly set src and load it
-      audio.src = src;
-      audio.load();
-    }
-  }, [src]);
-
-  useEffect(() => {
-    const audio = audioRef.current;
     if (!audio) return;
 
-    const handleLoadedMetadata = () => {
-      setDuration(isFinite(audio.duration) ? audio.duration : 0);
-      setIsLoading(false);
-    };
+    // Reset state for new source
+    setIsLoading(true);
+    setIsPlaying(false);
+    setCurrentTime(0);
+    setDuration(0);
+    
+    // Set new source and load it
+    audio.src = src;
+    audio.load();
 
-    const handleCanPlay = () => {
+    const handleLoadedMetadata = () => {
+      // Check for finite duration, handle live streams or errors
+      const newDuration = isFinite(audio.duration) ? audio.duration : 0;
+      setDuration(newDuration);
       setIsLoading(false);
     };
     
+    const handleCanPlay = () => {
+        setIsLoading(false);
+    };
+
     const handleTimeUpdate = () => setCurrentTime(audio.currentTime);
     const handlePlay = () => setIsPlaying(true);
     const handlePause = () => setIsPlaying(false);
     const handleEnded = () => {
-      setIsPlaying(false);
-      setCurrentTime(0);
+        setIsPlaying(false);
+        setCurrentTime(0);
     };
     const handleError = (e: Event) => {
       console.error("Audio player error", e);
       setIsLoading(false);
     };
-
 
     audio.addEventListener('loadedmetadata', handleLoadedMetadata);
     audio.addEventListener('canplay', handleCanPlay);
@@ -75,7 +71,7 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
       audio.removeEventListener('ended', handleEnded);
       audio.removeEventListener('error', handleError);
     };
-  }, []); // This effect should only run once to attach event listeners
+  }, [src]); // Re-run effect when src changes
 
   const togglePlayPause = () => {
     const audio = audioRef.current;
