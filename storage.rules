@@ -1,14 +1,12 @@
-
 rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    // Allow public read and write access to the 'audio' folder
-    // with a size limit of 50MB and only for audio content types.
     match /audio/{fileName} {
-      allow write: if request.resource.size < 50 * 1024 * 1024
-                   && request.resource.contentType.matches('audio/.*');
       allow read;
+      allow create: if request.resource.size < 50 * 1024 * 1024
+                   && request.resource.contentType.matches('audio/.*');
+      allow delete: if request.auth != null && request.auth.token.email == 'gino@streamenginestudios.com';
     }
   }
 }
