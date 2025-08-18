@@ -16,6 +16,13 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
   const [currentTime, setCurrentTime] = useState(0);
 
   useEffect(() => {
+    if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current.load();
+    }
+  }, [src]);
+
+  useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
 
@@ -31,7 +38,7 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
     const handlePlay = () => setIsPlaying(true);
     const handlePause = () => setIsPlaying(false);
 
-    audio.addEventListener('loadedmetadata', setAudioData);
+    audio.addEventListener('loadeddata', setAudioData);
     audio.addEventListener('timeupdate', setAudioTime);
     audio.addEventListener('play', handlePlay);
     audio.addEventListener('pause', handlePause);
@@ -42,9 +49,8 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
       setAudioData();
     }
 
-
     return () => {
-      audio.removeEventListener('loadedmetadata', setAudioData);
+      audio.removeEventListener('loadeddata', setAudioData);
       audio.removeEventListener('timeupdate', setAudioTime);
       audio.removeEventListener('play', handlePlay);
       audio.removeEventListener('pause', handlePause);
