@@ -20,10 +20,11 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import type { AudioData } from '@/components/audio-list';
 import { storage, db } from '@/lib/firebase';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { getAITags } from '@/app/actions';
 import { audioBufferToWav } from '@/lib/wav-encoder';
+import { Progress } from '@/components/ui/progress';
 
 
 interface UploadAudioDialogProps {
@@ -31,7 +32,7 @@ interface UploadAudioDialogProps {
   addAudio: (audio: AudioData) => void;
 }
 
-type RecordingState = 'idle' | 'recording' | 'recorded' | 'generating_tags' | 'uploading';
+type RecordingState = 'idle' | 'recording' | 'recorded' | 'generating_tags' | 'uploading' | 'success';
 
 const RECORDING_LIMIT_MS = 15 * 60 * 1000; // 15 minutes
 const URL_REGEX = /(((https?:\/\/)|(www\.))[^\s]+)/g;
@@ -47,6 +48,7 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
   const [recordingState, setRecordingState] = useState<RecordingState>('idle');
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [uploadProgress, setUploadProgress] = useState(0);
   
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -184,47 +186,69 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
       return;
     }
     setRecordingState('uploading');
+    setUploadProgress(0);
 
-    try {
-      const storagePath = `audio/${new Date().toISOString()}.webm`;
-      const storageRef = ref(storage, storagePath);
-      await uploadBytes(storageRef, audioBlob);
-      const downloadURL = await getDownloadURL(storageRef);
+    const storagePath = `audio/${new Date().toISOString()}.webm`;
+    const storageRef = ref(storage, storagePath);
+    const uploadTask = uploadBytesResumable(storageRef, audioBlob);
 
-      const docRef = await addDoc(collection(db, 'audio'), {
-        title,
-        description,
-        tags,
-        url: downloadURL,
-        storagePath,
-        createdAt: serverTimestamp(),
-      });
-
-      addAudio({
-        id: docRef.id,
-        title,
-        description,
-        tags,
-        url: downloadURL,
-        storagePath,
-        createdAt: new Date(),
-      });
-      
-      setOpen(false);
-      
-      toast({
-          title: 'Upload Successful',
-          description: 'Your audio has been shared anonymously.'
-      })
-    } catch (error) {
-        setRecordingState('recorded');
+    uploadTask.on('state_changed',
+      (snapshot) => {
+        const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+        setUploadProgress(progress);
+      },
+      (error) => {
         console.error('Upload error', error);
         toast({
             variant: 'destructive',
             title: 'Upload Failed',
             description: 'Could not upload your audio to the server. Please try again.',
         });
-    }
+        setRecordingState('recorded');
+      },
+      async () => {
+        try {
+          const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+
+          const docRef = await addDoc(collection(db, 'audio'), {
+            title,
+            description,
+            tags,
+            url: downloadURL,
+            storagePath,
+            createdAt: serverTimestamp(),
+          });
+    
+          addAudio({
+            id: docRef.id,
+            title,
+            description,
+            tags,
+            url: downloadURL,
+            storagePath,
+            createdAt: new Date(),
+          });
+          
+          setRecordingState('success');
+          toast({
+              title: 'Upload Successful',
+              description: 'Your audio has been shared anonymously.'
+          });
+          setTimeout(() => {
+            setOpen(false);
+          }, 1000);
+
+        } catch (error) {
+            console.error('Error saving metadata:', error);
+             toast({
+                variant: 'destructive',
+                title: 'Upload Failed',
+                description: 'Failed to save audio details. Please try again.',
+            });
+            setRecordingState('recorded');
+        }
+      }
+    );
   };
 
   const resetState = () => {
@@ -252,6 +276,7 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
       setAudioUrl(null);
       setAudioBlob(null);
       setRecordingState('idle');
+      setUploadProgress(0);
       mediaRecorderRef.current = null;
   }
   
@@ -275,7 +300,7 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
             <Label htmlFor="title" className="text-right">
               Title
             </Label>
-            <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} className="col-span-3" placeholder="Title for your audio" />
+            <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} className="col-span-3" placeholder="Title for your audio" disabled={recordingState === 'uploading'} />
           </div>
           <div className="grid grid-cols-4 items-center gap-4">
             <Label htmlFor="description" className="text-right">
@@ -289,6 +314,7 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
                 className="col-span-3" 
                 placeholder="A short description..."
                 maxLength={500}
+                disabled={recordingState === 'uploading'}
                />
               {descriptionError && <p className="text-xs text-destructive mt-1">{descriptionError}</p>}
              </div>
@@ -308,7 +334,7 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
                         <StopCircle className="mr-2 h-4 w-4" /> Stop Recording
                     </Button>
                 )}
-                {(recordingState === 'recorded' || recordingState === 'uploading' || recordingState === 'generating_tags') && audioUrl && (
+                {(recordingState !== 'idle' && recordingState !== 'recording') && audioUrl && (
                   <div className="w-full flex flex-col items-center gap-2">
                     <audio key={audioUrl} src={audioUrl} controls className="w-full rounded-md" />
                     <Button onClick={() => {
@@ -327,8 +353,8 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
               <div className="col-span-3">
                   <div className="flex flex-wrap gap-2 mb-2">
                       {tags.map(tag => (
-                          <Badge key={tag} variant="secondary" className="cursor-pointer" onClick={() => removeTag(tag)}>
-                              {tag} &times;
+                          <Badge key={tag} variant="secondary" className={recordingState !== 'uploading' ? "cursor-pointer" : ""} onClick={() => recordingState !== 'uploading' && removeTag(tag)}>
+                              {tag} {recordingState !== 'uploading' && <>&times;</>}
                           </Badge>
                       ))}
                   </div>
@@ -338,6 +364,7 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
                       onChange={(e) => setNewTag(e.target.value)}
                       onKeyDown={handleTagKeyDown}
                       placeholder="Type a tag and press Enter"
+                      disabled={recordingState === 'uploading'}
                   />
                    <p className="text-xs text-muted-foreground mt-2">
                     Additional tags will be auto-generated by AI after you record your audio.
@@ -369,12 +396,18 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
              </div>
            )}
         </div>
-        <DialogFooter>
+        <DialogFooter className="flex-col gap-2">
+          {recordingState === 'uploading' && (
+            <div className="w-full">
+                <Progress value={uploadProgress} className="w-full" />
+                <p className="text-sm text-muted-foreground mt-2 text-center">Uploading... {Math.round(uploadProgress)}%</p>
+            </div>
+          )}
           <Button
             onClick={handleSubmit}
             disabled={recordingState === 'idle' || recordingState === 'recording' || recordingState === 'generating_tags' || recordingState === 'uploading' || !title || !description || tags.length === 0 || !!descriptionError}
           >
-            {recordingState === 'uploading' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UploadCloud className="mr-2 h-4 w-4" />}
+            {(recordingState === 'uploading' || recordingState === 'generating_tags') ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UploadCloud className="mr-2 h-4 w-4" />}
             Upload Anonymously
           </Button>
         </DialogFooter>
@@ -382,3 +415,5 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
     </Dialog>
   );
 }
+
+    
