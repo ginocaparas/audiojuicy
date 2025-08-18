@@ -59,7 +59,7 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
-      const options = { mimeType: 'audio/webm' };
+      const options = { mimeType: 'audio/wav' };
       const recorder = new MediaRecorder(stream, options);
       mediaRecorderRef.current = recorder;
       const chunks: Blob[] = [];
@@ -71,7 +71,7 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
       };
 
       recorder.onstop = async () => {
-        const blob = new Blob(chunks, { type: 'audio/webm' });
+        const blob = new Blob(chunks, { type: 'audio/wav' });
         try {
             const dataUri = await blobToDataURL(blob);
             setAudioDataUri(dataUri);

@@ -9,92 +9,172 @@ interface AudioPlayerProps {
   src: string;
 }
 
+// Create a single, shared AudioContext
+const audioContext = typeof window !== 'undefined' ? new window.AudioContext() : null;
+
 export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
-  const audioRef = useRef<HTMLAudioElement>(null);
+  const sourceRef = useRef<AudioBufferSourceNode | null>(null);
+  const audioBufferRef = useRef<AudioBuffer | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [duration, setDuration] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+  const lastStartTime = useRef(0);
+  const lastStartOffset = useRef(0);
+  const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-
-    // Reset state for new source
-    setIsLoading(true);
+    // Stop any existing playback and clear state
+    if (sourceRef.current) {
+      sourceRef.current.stop();
+      sourceRef.current.disconnect();
+    }
+    if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+    }
     setIsPlaying(false);
     setCurrentTime(0);
-    setDuration(0);
-    
-    const handleLoadedMetadata = () => {
-      // Check for finite duration, handle live streams or errors
-      const newDuration = isFinite(audio.duration) ? audio.duration : 0;
-      setDuration(newDuration);
-      setIsLoading(false);
-    };
-    
-    const handleCanPlay = () => {
+    lastStartOffset.current = 0;
+    setIsLoading(true);
+
+    if (!src || !audioContext) {
         setIsLoading(false);
-    };
+        return;
+    }
 
-    const handleTimeUpdate = () => setCurrentTime(audio.currentTime);
-    const handlePlay = () => setIsPlaying(true);
-    const handlePause = () => setIsPlaying(false);
-    const handleEnded = () => {
-        setIsPlaying(false);
-        setCurrentTime(0);
+    const loadAudioData = async () => {
+      try {
+        const response = await fetch(src);
+        const arrayBuffer = await response.arrayBuffer();
+        const decodedData = await audioContext.decodeAudioData(arrayBuffer);
+        audioBufferRef.current = decodedData;
+        setDuration(decodedData.duration);
+        setIsLoading(false);
+      } catch (error) {
+        console.error("Audio player error: Failed to decode audio data.", error);
+        setIsLoading(false);
+      }
     };
-    const handleError = (e: Event) => {
-      console.error("Audio player error", e);
-      setIsLoading(false);
-    };
-
-    audio.addEventListener('loadedmetadata', handleLoadedMetadata);
-    audio.addEventListener('canplay', handleCanPlay);
-    audio.addEventListener('timeupdate', handleTimeUpdate);
-    audio.addEventListener('play', handlePlay);
-    audio.addEventListener('pause', handlePause);
-    audio.addEventListener('ended', handleEnded);
-    audio.addEventListener('error', handleError);
-
-    // Set new source and load it
-    audio.src = src;
-    audio.load();
+    
+    loadAudioData();
 
     return () => {
-      audio.removeEventListener('loadedmetadata', handleLoadedMetadata);
-      audio.removeEventListener('canplay', handleCanPlay);
-      audio.removeEventListener('timeupdate', handleTimeUpdate);
-      audio.removeEventListener('play', handlePlay);
-      audio.removeEventListener('pause', handlePause);
-      audio.removeEventListener('ended', handleEnded);
-      audio.removeEventListener('error', handleError);
+      // Cleanup on component unmount or src change
+      if (sourceRef.current) {
+        try {
+            sourceRef.current.stop();
+        } catch (e) {
+            // may already be stopped
+        }
+        sourceRef.current.disconnect();
+      }
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+      }
     };
-  }, [src]); // Re-run effect when src changes
+  }, [src]);
 
+  const startTimer = () => {
+      if(intervalRef.current) clearInterval(intervalRef.current);
+      intervalRef.current = setInterval(() => {
+          if(audioContext) {
+              const elapsedTime = audioContext.currentTime - lastStartTime.current;
+              const newCurrentTime = lastStartOffset.current + elapsedTime;
+              if (newCurrentTime < duration) {
+                  setCurrentTime(newCurrentTime);
+              } else {
+                  setCurrentTime(duration);
+                  setIsPlaying(false);
+                  lastStartOffset.current = 0;
+                  if(intervalRef.current) clearInterval(intervalRef.current);
+              }
+          }
+      }, 100);
+  }
+
+  const play = (offset = lastStartOffset.current) => {
+    if (!audioBufferRef.current || !audioContext) return;
+    if (sourceRef.current) {
+        try {
+          sourceRef.current.stop();
+        } catch (e) {}
+    }
+
+    sourceRef.current = audioContext.createBufferSource();
+    sourceRef.current.buffer = audioBufferRef.current;
+    sourceRef.current.connect(audioContext.destination);
+    
+    const cappedOffset = Math.max(0, Math.min(offset, duration));
+    sourceRef.current.start(0, cappedOffset);
+    
+    lastStartTime.current = audioContext.currentTime;
+    lastStartOffset.current = cappedOffset;
+    
+    setIsPlaying(true);
+    startTimer();
+    
+    sourceRef.current.onended = () => {
+        if(isPlaying) {
+             const manualStop = audioContext.currentTime - lastStartTime.current < duration - lastStartOffset.current - 0.1;
+             if(!manualStop) {
+                setIsPlaying(false);
+                setCurrentTime(0);
+                lastStartOffset.current = 0;
+                if(intervalRef.current) clearInterval(intervalRef.current);
+             }
+        }
+    };
+  };
+
+  const pause = () => {
+    if (!sourceRef.current) return;
+    if (intervalRef.current) clearInterval(intervalRef.current);
+    
+    const elapsedTime = audioContext!.currentTime - lastStartTime.current;
+    lastStartOffset.current += elapsedTime;
+    
+    try {
+        sourceRef.current.stop();
+    } catch(e) {}
+
+    setIsPlaying(false);
+  };
+  
   const togglePlayPause = () => {
-    const audio = audioRef.current;
-    if (!audio || isLoading) return;
-
+    if (isLoading || !audioBufferRef.current) return;
+     if (audioContext && audioContext.state === 'suspended') {
+        audioContext.resume();
+    }
     if (isPlaying) {
-      audio.pause();
+      pause();
     } else {
-       audio.play().catch(e => console.error("Playback failed", e));
+      if (lastStartOffset.current >= duration) {
+        lastStartOffset.current = 0;
+        setCurrentTime(0);
+      }
+      play();
     }
   };
 
   const handleTimeSeek = (value: number[]) => {
-    const audio = audioRef.current;
-    if (!audio || isNaN(value[0])) return;
-    audio.currentTime = value[0];
-    setCurrentTime(value[0]);
+    if (!audioBufferRef.current || isNaN(value[0])) return;
+    const seekTime = value[0];
+    setCurrentTime(seekTime);
+    lastStartOffset.current = seekTime;
+    if (isPlaying) {
+        play(seekTime);
+    }
   };
   
   const handleSkip = (amount: number) => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    const newTime = audio.currentTime + amount;
-    audio.currentTime = Math.max(0, Math.min(duration, newTime));
+    if (!audioBufferRef.current) return;
+    const newTime = currentTime + amount;
+    const clampedTime = Math.max(0, Math.min(duration, newTime));
+    setCurrentTime(clampedTime);
+    lastStartOffset.current = clampedTime;
+    if (isPlaying) {
+      play(clampedTime);
+    }
   };
 
   const formatTime = (time: number) => {
@@ -106,7 +186,6 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
 
   return (
     <div className="flex w-full flex-col gap-2 rounded-lg bg-background p-3">
-      <audio ref={audioRef} preload="metadata" />
       <div className="flex items-center gap-4">
         <div className="flex items-center gap-2">
             <Button variant="ghost" size="icon" onClick={() => handleSkip(-10)} disabled={isLoading}>
