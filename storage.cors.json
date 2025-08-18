@@ -1,13 +1,15 @@
 [
   {
     "origin": ["*"],
-    "method": ["GET", "PUT", "POST", "DELETE"],
+    "method": ["GET", "PUT", "POST", "DELETE", "HEAD", "OPTIONS"],
     "responseHeader": [
       "Content-Type",
       "Authorization",
       "Content-Length",
       "User-Agent",
-      "X-Firebase-Storage-Version"
+      "X-Firebase-Storage-Version",
+      "Access-Control-Allow-Origin",
+      "*"
     ],
     "maxAgeSeconds": 3600
   }
