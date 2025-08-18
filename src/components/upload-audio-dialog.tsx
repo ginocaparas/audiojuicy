@@ -5,12 +5,12 @@ import { Mic, StopCircle, UploadCloud, Loader2, Wand2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
+  DialogTrigger,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -59,7 +59,7 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
-      const options = { mimeType: 'audio/wav' };
+      const options = { mimeType: 'audio/webm' };
       const recorder = new MediaRecorder(stream, options);
       mediaRecorderRef.current = recorder;
       const chunks: Blob[] = [];
@@ -71,7 +71,7 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
       };
 
       recorder.onstop = async () => {
-        const blob = new Blob(chunks, { type: 'audio/wav' });
+        const blob = new Blob(chunks, { type: 'audio/webm' });
         try {
             const dataUri = await blobToDataURL(blob);
             setAudioDataUri(dataUri);
