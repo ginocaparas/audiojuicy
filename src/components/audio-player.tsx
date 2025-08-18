@@ -26,10 +26,6 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
     setCurrentTime(0);
     setDuration(0);
     
-    // Set new source and load it
-    audio.src = src;
-    audio.load();
-
     const handleLoadedMetadata = () => {
       // Check for finite duration, handle live streams or errors
       const newDuration = isFinite(audio.duration) ? audio.duration : 0;
@@ -61,6 +57,9 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
     audio.addEventListener('ended', handleEnded);
     audio.addEventListener('error', handleError);
 
+    // Set new source and load it
+    audio.src = src;
+    audio.load();
 
     return () => {
       audio.removeEventListener('loadedmetadata', handleLoadedMetadata);
