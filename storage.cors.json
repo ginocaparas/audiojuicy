@@ -2,7 +2,11 @@
   {
     "origin": ["*"],
     "method": ["GET", "PUT", "POST", "DELETE"],
-    "responseHeader": ["*"],
+    "responseHeader": [
+      "Content-Type",
+      "Authorization",
+      "*"
+    ],
     "maxAgeSeconds": 3600
   }
 ]
