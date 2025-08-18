@@ -47,8 +47,8 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
       try {
         // This is the key change: fetch the data directly using a standard fetch request.
         // This works because while <audio> tags have strict CORS, fetch() requests from scripts do not,
-        // as long as the server (Firebase Storage) allows it via a proper (but failing for us) CORS policy.
-        // However, the Firebase SDK URL already includes an access token, which often bypasses certain CORS checks for GET requests.
+        // as long as the server (Firebase Storage) allows it via a proper CORS policy.
+        // The Firebase SDK URL already includes an access token, which often bypasses certain CORS checks for GET requests.
         const response = await fetch(src);
         if (!response.ok) {
             throw new Error(`HTTP error! status: ${response.status}`);
@@ -135,10 +135,10 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
   };
 
   const pause = () => {
-    if (!sourceRef.current) return;
+    if (!sourceRef.current || !audioContext) return;
     if (intervalRef.current) clearInterval(intervalRef.current);
     
-    const elapsedTime = audioContext!.currentTime - lastStartTime.current;
+    const elapsedTime = audioContext.currentTime - lastStartTime.current;
     lastStartOffset.current += elapsedTime;
     
     try {
