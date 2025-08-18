@@ -6,11 +6,11 @@ import { getFirestore } from 'firebase/firestore';
 
 
 const firebaseConfig = {
-  projectId: 'audiojuicy-v1a',
+  projectId: 'whisperwaves-jtpeu',
   appId: '1:962056902526:web:ca6946ded7954dab9cc52f',
-  storageBucket: 'audiojuicy-v1a.firebasestorage.app',
+  storageBucket: 'whisperwaves-jtpeu.appspot.com',
   apiKey: 'AIzaSyCzkSgFznNU28DDU7dGDafqYFCwApC55JI',
-  authDomain: 'audiojuicy-v1a.firebaseapp.com',
+  authDomain: 'whisperwaves-jtpeu.firebaseapp.com',
   messagingSenderId: '962056902526',
 };
 
