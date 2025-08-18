@@ -188,11 +188,11 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
     
     setRecordingState('uploading');
     setUploadProgress(0);
-
-    const blobToUpload = new Blob([audioBlob], { type: audioBlob.type });
-    const storagePath = `audio/${new Date().toISOString()}.webm`;
+    
+    const uniqueFileName = `${Date.now()}.webm`;
+    const storagePath = `audio/${uniqueFileName}`;
     const storageRef = ref(storage, storagePath);
-    const uploadTask = uploadBytesResumable(storageRef, blobToUpload);
+    const uploadTask = uploadBytesResumable(storageRef, audioBlob, { contentType: 'audio/webm' });
 
     uploadTask.on('state_changed',
       (snapshot) => {
@@ -417,7 +417,3 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
     </Dialog>
   );
 }
-
-    
-
-    
