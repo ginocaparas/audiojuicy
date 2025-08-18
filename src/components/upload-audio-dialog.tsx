@@ -235,7 +235,7 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
                 )}
                 {(recordingState === 'recorded' || recordingState === 'uploading') && audioUrl && (
                     <div className="w-full flex items-center gap-2">
-                      <audio src={audioUrl} controls className="flex-1 rounded-md" />
+                      <audio key={audioUrl} src={audioUrl} controls className="flex-1 rounded-md" />
                       <Button onClick={() => {
                           if (audioUrl) URL.revokeObjectURL(audioUrl);
                           setAudioUrl(null);
