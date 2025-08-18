@@ -5,12 +5,12 @@ import { Mic, StopCircle, UploadCloud, Loader2, Wand2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
+  DialogTrigger,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -19,8 +19,6 @@ import { Badge } from '@/components/ui/badge';
 import { getAITags } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import type { AudioData } from '@/app/page';
-import { encodeWAV } from '@/lib/wav-encoder';
-
 
 interface UploadAudioDialogProps {
   children: ReactNode;
@@ -41,48 +39,36 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [isGeneratingTags, setIsGeneratingTags] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const { toast } = useToast();
 
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
       const options = { mimeType: 'audio/webm' };
-      if (!MediaRecorder.isTypeSupported(options.mimeType)) {
-        console.warn(`${options.mimeType} is not supported, falling back to default`);
-        mediaRecorderRef.current = new MediaRecorder(stream);
-      } else {
-         mediaRecorderRef.current = new MediaRecorder(stream, options);
-      }
+      const recorder = new MediaRecorder(stream, options);
+      mediaRecorderRef.current = recorder;
       const chunks: Blob[] = [];
 
-      mediaRecorderRef.current.ondataavailable = (event) => {
-        chunks.push(event.data);
-      };
-
-      mediaRecorderRef.current.onstop = async () => {
-        const webmBlob = new Blob(chunks, { type: 'audio/webm' });
-        try {
-            const arrayBuffer = await webmBlob.arrayBuffer();
-            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
-            const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
-            const wavBlob = encodeWAV(audioBuffer);
-            setAudioBlob(wavBlob);
-            setAudioUrl(URL.createObjectURL(wavBlob));
-            setRecordingState('recorded');
-        } catch(e) {
-            console.error('Failed to convert to WAV', e);
-            toast({
-                variant: 'destructive',
-                title: 'Conversion Error',
-                description: 'Could not convert audio to a playable format.',
-              });
-            setRecordingState('idle');
-        } finally {
-            stream.getTracks().forEach(track => track.stop()); // Stop mic access
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          chunks.push(event.data);
         }
       };
 
-      mediaRecorderRef.current.start();
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: 'audio/webm' });
+        setAudioBlob(blob);
+        setAudioUrl(URL.createObjectURL(blob));
+        setRecordingState('recorded');
+        
+        // Stop all tracks on the stream
+        streamRef.current?.getTracks().forEach(track => track.stop());
+        streamRef.current = null;
+      };
+
+      recorder.start();
       setRecordingState('recording');
     } catch (error) {
       console.error('Error accessing microphone:', error);
@@ -145,7 +131,7 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
       toast({
         variant: 'destructive',
         title: 'AI Error',
-        description: 'Failed to generate AI tags. Please try again.',
+        description: `Failed to generate AI tags. ${error instanceof Error ? error.message : ''}`.trim(),
       });
     } finally {
       setIsGeneratingTags(false);
@@ -153,7 +139,7 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
   };
 
   const handleSubmit = async () => {
-    if (!audioUrl || !title || !description) {
+    if (!audioUrl || !title || !description || !audioBlob) {
       toast({
           variant: 'destructive',
           title: 'Missing fields',
@@ -163,22 +149,17 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
     }
     setRecordingState('uploading');
 
+    // The URL.createObjectURL is temporary. For a "real" app, you'd upload audioBlob to a server
+    // and get back a persistent URL. For this demo, we'll just pass the blob URL.
     addAudio({
       id: new Date().toISOString(),
       title,
       description,
       tags,
-      url: audioUrl,
+      url: audioUrl, // This URL is temporary and will be revoked when the dialog closes
     });
     
-    // Reset form
-    setTitle('');
-    setDescription('');
-    setTags([]);
-    setNewTag('');
-    setAudioBlob(null);
-    setAudioUrl(null);
-    setRecordingState('idle');
+    // Reset form and close dialog
     setOpen(false);
     
     toast({
@@ -187,25 +168,34 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
     })
   };
 
-  const resetForm = () => {
-    setTitle('');
-    setDescription('');
-    setTags([]);
-    setNewTag('');
-    setAudioBlob(null);
-    setAudioUrl(null);
-    setRecordingState('idle');
-  };
-
+  const resetState = () => {
+      if (audioUrl) {
+          URL.revokeObjectURL(audioUrl);
+      }
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach(track => track.stop());
+        streamRef.current = null;
+      }
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+          mediaRecorderRef.current.stop();
+      }
+      
+      setTitle('');
+      setDescription('');
+      setTags([]);
+      setNewTag('');
+      setAudioBlob(null);
+      setAudioUrl(null);
+      setRecordingState('idle');
+      mediaRecorderRef.current = null;
+  }
+  
   return (
     <Dialog open={open} onOpenChange={(isOpen) => {
-        if (!isOpen) {
-            if (audioUrl) {
-                URL.revokeObjectURL(audioUrl);
-            }
-            resetForm();
-        }
         setOpen(isOpen);
+        if (!isOpen) {
+            resetState();
+        }
     }}>
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="sm:max-w-[480px]">
@@ -243,15 +233,15 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
                         <StopCircle className="mr-2 h-4 w-4" /> Stop Recording
                     </Button>
                 )}
-                {recordingState === 'recorded' && audioUrl && (
+                {(recordingState === 'recorded' || recordingState === 'uploading') && audioUrl && (
                     <div className="w-full flex items-center gap-2">
                       <audio src={audioUrl} controls className="flex-1 rounded-md" />
                       <Button onClick={() => {
                           if (audioUrl) URL.revokeObjectURL(audioUrl);
-                          setRecordingState('idle');
                           setAudioUrl(null);
                           setAudioBlob(null);
-                      }} variant="ghost" size="sm">Record again</Button>
+                          setRecordingState('idle');
+                      }} variant="ghost" size="sm" disabled={recordingState === 'uploading'}>Record again</Button>
                     </div>
                 )}
             </div>

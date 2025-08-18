@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, type FC } from 'react';
-import { Play, Pause, Rewind, FastForward } from 'lucide-react';
+import { Play, Pause, Rewind, FastForward, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 
@@ -14,11 +14,18 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
   const [isPlaying, setIsPlaying] = useState(false);
   const [duration, setDuration] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current.load();
+    const audio = audioRef.current;
+    if (audio) {
+      // Reset state for new source
+      setIsLoading(true);
+      setIsPlaying(false);
+      setCurrentTime(0);
+      setDuration(0);
+      audio.src = src;
+      audio.load();
     }
   }, [src]);
 
@@ -26,37 +33,44 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
     const audio = audioRef.current;
     if (!audio) return;
 
-    const setAudioData = () => {
-      if (isFinite(audio.duration)) {
-        setDuration(audio.duration);
-      }
-      setCurrentTime(audio.currentTime);
+    const handleLoadedMetadata = () => {
+      setDuration(isFinite(audio.duration) ? audio.duration : 0);
+      setIsLoading(false);
     };
 
-    const setAudioTime = () => setCurrentTime(audio.currentTime);
-
+    const handleCanPlay = () => {
+      setIsLoading(false);
+    };
+    
+    const handleTimeUpdate = () => setCurrentTime(audio.currentTime);
     const handlePlay = () => setIsPlaying(true);
     const handlePause = () => setIsPlaying(false);
+    const handleEnded = () => setIsPlaying(false);
+    const handleError = (e: Event) => {
+      console.error("Audio player error", e);
+      setIsLoading(false);
+    };
 
-    audio.addEventListener('loadeddata', setAudioData);
-    audio.addEventListener('timeupdate', setAudioTime);
+
+    audio.addEventListener('loadedmetadata', handleLoadedMetadata);
+    audio.addEventListener('canplay', handleCanPlay);
+    audio.addEventListener('timeupdate', handleTimeUpdate);
     audio.addEventListener('play', handlePlay);
     audio.addEventListener('pause', handlePause);
-    audio.addEventListener('ended', handlePause);
+    audio.addEventListener('ended', handleEnded);
+    audio.addEventListener('error', handleError);
 
-    // Initial check
-    if(audio.readyState > 0) {
-      setAudioData();
-    }
 
     return () => {
-      audio.removeEventListener('loadeddata', setAudioData);
-      audio.removeEventListener('timeupdate', setAudioTime);
+      audio.removeEventListener('loadedmetadata', handleLoadedMetadata);
+      audio.removeEventListener('canplay', handleCanPlay);
+      audio.removeEventListener('timeupdate', handleTimeUpdate);
       audio.removeEventListener('play', handlePlay);
       audio.removeEventListener('pause', handlePause);
-      audio.removeEventListener('ended', handlePause);
+      audio.removeEventListener('ended', handleEnded);
+      audio.removeEventListener('error', handleError);
     };
-  }, [src]);
+  }, []);
 
   const togglePlayPause = () => {
     const audio = audioRef.current;
@@ -64,13 +78,13 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
     if (isPlaying) {
       audio.pause();
     } else {
-      audio.play().catch(e => console.error("Playback failed", e));
+       audio.play().catch(e => console.error("Playback failed", e));
     }
   };
 
   const handleTimeSeek = (value: number[]) => {
     const audio = audioRef.current;
-    if (!audio) return;
+    if (!audio || isNaN(value[0])) return;
     audio.currentTime = value[0];
     setCurrentTime(value[0]);
   };
@@ -91,16 +105,16 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
 
   return (
     <div className="flex w-full flex-col gap-2 rounded-lg bg-background p-3">
-      <audio ref={audioRef} src={src} preload="metadata" />
+      <audio ref={audioRef} preload="metadata" />
       <div className="flex items-center gap-4">
         <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" onClick={() => handleSkip(-10)}>
+            <Button variant="ghost" size="icon" onClick={() => handleSkip(-10)} disabled={isLoading}>
                 <Rewind className="h-5 w-5" />
             </Button>
-            <Button variant="ghost" size="icon" onClick={togglePlayPause} className="h-12 w-12 bg-accent/20 hover:bg-accent/30 rounded-full">
-                {isPlaying ? <Pause className="h-6 w-6 text-accent" /> : <Play className="h-6 w-6 text-accent" />}
+            <Button variant="ghost" size="icon" onClick={togglePlayPause} className="h-12 w-12 bg-accent/20 hover:bg-accent/30 rounded-full" disabled={isLoading}>
+                {isLoading ? <Loader2 className="h-6 w-6 text-accent animate-spin" /> : (isPlaying ? <Pause className="h-6 w-6 text-accent" /> : <Play className="h-6 w-6 text-accent" />) }
             </Button>
-            <Button variant="ghost" size="icon" onClick={() => handleSkip(10)}>
+            <Button variant="ghost" size="icon" onClick={() => handleSkip(10)} disabled={isLoading}>
                 <FastForward className="h-5 w-5" />
             </Button>
         </div>
@@ -109,9 +123,10 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
             <Slider
                 value={[currentTime]}
                 max={duration || 1}
-                step={1}
+                step={0.1}
                 onValueChange={handleTimeSeek}
                 className="w-full"
+                disabled={isLoading}
             />
             <span className="text-xs text-muted-foreground w-12 text-center">{formatTime(duration)}</span>
         </div>
