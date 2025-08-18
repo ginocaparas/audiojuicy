@@ -22,7 +22,7 @@ export function Header() {
       <div className="container mx-auto flex h-16 items-center justify-between px-4 md:px-6">
         <Link href="/">
             <Image
-            src="/audiojuicy-logo.png"
+            src="/images/audiojuicy-logo.png"
             alt="AudioJuicy Logo"
             width={150}
             height={50}

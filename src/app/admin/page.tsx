@@ -31,7 +31,7 @@ export default function AdminPage() {
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
              <Image
-                src="/audiojuicy-logo.png"
+                src="/images/audiojuicy-logo.png"
                 alt="WhisperWaves Logo"
                 width={200}
                 height={80}
