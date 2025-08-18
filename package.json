@@ -9,7 +9,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "gcloud:storage:cors": "gcloud storage buckets update gs://whisperwaves-jtpeu.appspot.com --cors-file=storage.cors.json"
   },
   "dependencies": {
     "@genkit-ai/googleai": "^1.14.1",
