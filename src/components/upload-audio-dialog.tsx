@@ -1,8 +1,8 @@
 
 'use client';
 
-import { useState, useRef, type ReactNode, useEffect } from 'react';
-import { Mic, StopCircle, UploadCloud, Loader2, Wand2 } from 'lucide-react';
+import { useState, useRef, type ReactNode } from 'react';
+import { Mic, StopCircle, UploadCloud, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -17,9 +17,8 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { getAITags } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
-import type { AudioData } from '@/app/page';
+import type { AudioData } from '@/components/audio-list';
 import { storage, db } from '@/lib/firebase';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
@@ -31,21 +30,6 @@ interface UploadAudioDialogProps {
 }
 
 type RecordingState = 'idle' | 'recording' | 'recorded' | 'uploading';
-
-const blobToDataURL = (blob: Blob): Promise<string> => {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      if (reader.error) {
-        reject(reader.error);
-      } else {
-        resolve(reader.result as string);
-      }
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(blob);
-  });
-};
 
 const RECORDING_LIMIT_MS = 15 * 60 * 1000; // 15 minutes
 const URL_REGEX = /(((https?:\/\/)|(www\.))[^\s]+)/g;
@@ -59,8 +43,7 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
   const [newTag, setNewTag] = useState('');
   const [recordingState, setRecordingState] = useState<RecordingState>('idle');
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
-  const [audioDataUri, setAudioDataUri] = useState<string | null>(null);
-  const [isGeneratingTags, setIsGeneratingTags] = useState(false);
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
   
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -92,28 +75,18 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
         }
       };
 
-      recorder.onstop = async () => {
+      recorder.onstop = () => {
         if (recordingTimeoutRef.current) {
             clearTimeout(recordingTimeoutRef.current);
             recordingTimeoutRef.current = null;
         }
         const blob = new Blob(chunks, { type: 'audio/webm' });
+        const url = URL.createObjectURL(blob);
         setAudioBlob(blob);
-        try {
-            const dataUri = await blobToDataURL(blob);
-            setAudioDataUri(dataUri);
-            setRecordingState('recorded');
-        } catch (error) {
-            console.error('Failed to convert blob to Data URL', error);
-            toast({
-                variant: 'destructive',
-                title: 'Recording Error',
-                description: 'Could not process the recorded audio.',
-            });
-        } finally {
-            streamRef.current?.getTracks().forEach(track => track.stop());
-            streamRef.current = null;
-        }
+        setAudioUrl(url);
+        setRecordingState('recorded');
+        streamRef.current?.getTracks().forEach(track => track.stop());
+        streamRef.current = null;
       };
 
       recorder.start();
@@ -155,38 +128,6 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
     setTags(tags.filter(tag => tag !== tagToRemove));
   };
   
-  const handleGenerateTags = async () => {
-    if (!audioDataUri || !description) {
-      return;
-    }
-    setIsGeneratingTags(true);
-    try {
-      const result = await getAITags({ audioDataUri, description });
-      if (result.success && result.tags) {
-        setTags((prevTags) => [...new Set([...prevTags, ...result.tags!])]);
-        toast({ title: 'AI Tags Generated', description: 'New tags have been added.' });
-      } else {
-        throw new Error(result.error || 'Unknown error');
-      }
-    } catch (error) {
-      console.error('Error generating AI tags:', error);
-      toast({
-        variant: 'destructive',
-        title: 'AI Error',
-        description: `Failed to generate AI tags. ${error instanceof Error ? error.message : ''}`.trim(),
-      });
-    } finally {
-      setIsGeneratingTags(false);
-    }
-  };
-
-  useEffect(() => {
-    if(recordingState === 'recorded' && audioDataUri && description) {
-        handleGenerateTags();
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recordingState, audioDataUri, description]);
-
   const handleSubmit = async () => {
     if (!audioBlob || !title || !description || tags.length === 0 || descriptionError) {
       toast({
@@ -252,13 +193,16 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
         clearTimeout(recordingTimeoutRef.current);
         recordingTimeoutRef.current = null;
       }
+      if (audioUrl) {
+        URL.revokeObjectURL(audioUrl);
+      }
       
       setTitle('');
       setDescription('');
       setDescriptionError('');
       setTags([]);
       setNewTag('');
-      setAudioDataUri(null);
+      setAudioUrl(null);
       setAudioBlob(null);
       setRecordingState('idle');
       mediaRecorderRef.current = null;
@@ -317,11 +261,11 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
                         <StopCircle className="mr-2 h-4 w-4" /> Stop Recording
                     </Button>
                 )}
-                {(recordingState === 'recorded' || recordingState === 'uploading') && audioDataUri && (
+                {(recordingState === 'recorded' || recordingState === 'uploading') && audioUrl && (
                   <div className="w-full flex flex-col items-center gap-2">
-                    <audio key={audioDataUri} src={audioDataUri} controls className="w-full rounded-md" />
+                    <audio key={audioUrl} src={audioUrl} controls className="w-full rounded-md" />
                     <Button onClick={() => {
-                        setAudioDataUri(null);
+                        setAudioUrl(null);
                         setAudioBlob(null);
                         setRecordingState('idle');
                     }} variant="ghost" size="sm" disabled={recordingState === 'uploading'} className="w-full">Record again</Button>
@@ -341,20 +285,13 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
                           </Badge>
                       ))}
                   </div>
-                   <div className="relative">
-                    <Input
-                        id="tags"
-                        value={newTag}
-                        onChange={(e) => setNewTag(e.target.value)}
-                        onKeyDown={handleTagKeyDown}
-                        placeholder="Type a tag and press Enter"
-                        disabled={isGeneratingTags}
-                    />
-                    {isGeneratingTags && <Loader2 className="absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin" />}
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-2">
-                    AI will suggest tags automatically after recording and adding a description.
-                  </p>
+                  <Input
+                      id="tags"
+                      value={newTag}
+                      onChange={(e) => setNewTag(e.target.value)}
+                      onKeyDown={handleTagKeyDown}
+                      placeholder="Type a tag and press Enter"
+                  />
               </div>
           </div>
         </div>

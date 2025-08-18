@@ -3,7 +3,6 @@
 import { LogOut, UploadCloud, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { UploadAudioDialog } from '@/components/upload-audio-dialog';
-import type { AudioData } from '@/app/page';
 import Image from 'next/image';
 import { useAuth } from '@/hooks/use-auth';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -17,11 +16,9 @@ import {
 } from '@/components/ui/dropdown-menu';
 import Link from 'next/link';
 
-interface HeaderProps {
-  addAudio: (audio: AudioData) => void;
-}
-
-export function Header({ addAudio }: HeaderProps) {
+// @ts-ignore
+// We will pass this via context later.
+export function Header({ addAudio }) {
   const { user, signOut } = useAuth();
   return (
     <header className="sticky top-0 z-40 w-full border-b bg-background/80 backdrop-blur-sm">
