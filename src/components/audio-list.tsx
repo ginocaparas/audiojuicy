@@ -81,7 +81,7 @@ export function AudioList({ initialAudioList }: AudioListProps) {
       ) : (
          <div className="text-center py-16">
              <div className="inline-block bg-muted rounded-full p-4">
-                 <Image src="https://placehold.co/128x128.png" alt="A microphone icon" width={128} height={128} className="opacity-50 rounded-full" data-ai-hint="microphone empty" />
+                 <Image src="https://i.imgur.com/gKEM8S4.png" alt="A woman whispering" width={128} height={128} className="opacity-50 rounded-full" data-ai-hint="woman whispering" />
              </div>
              <h2 className="mt-6 text-2xl font-semibold">No Whispers Found</h2>
              <p className="mt-2 text-muted-foreground">
