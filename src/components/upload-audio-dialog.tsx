@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useRef, type ReactNode, useEffect } from 'react';
@@ -19,6 +20,8 @@ import { Badge } from '@/components/ui/badge';
 import { getAITags } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import type { AudioData } from '@/app/page';
+import { storage } from '@/lib/firebase';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 
 interface UploadAudioDialogProps {
   children: ReactNode;
@@ -51,6 +54,7 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
   const [tags, setTags] = useState<string[]>([]);
   const [newTag, setNewTag] = useState('');
   const [recordingState, setRecordingState] = useState<RecordingState>('idle');
+  const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [audioDataUri, setAudioDataUri] = useState<string | null>(null);
   const [isGeneratingTags, setIsGeneratingTags] = useState(false);
   
@@ -80,6 +84,7 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
             recordingTimeoutRef.current = null;
         }
         const blob = new Blob(chunks, { type: 'audio/webm' });
+        setAudioBlob(blob);
         try {
             const dataUri = await blobToDataURL(blob);
             setAudioDataUri(dataUri);
@@ -168,7 +173,7 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
   }, [recordingState, audioDataUri, description]);
 
   const handleSubmit = async () => {
-    if (!audioDataUri || !title || !description || tags.length === 0) {
+    if (!audioBlob || !title || !description || tags.length === 0) {
       toast({
           variant: 'destructive',
           title: 'Missing fields',
@@ -178,20 +183,35 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
     }
     setRecordingState('uploading');
 
-    addAudio({
-      id: new Date().toISOString(),
-      title,
-      description,
-      tags,
-      url: audioDataUri,
-    });
-    
-    setOpen(false);
-    
-    toast({
-        title: 'Upload Successful',
-        description: 'Your audio has been shared anonymously.'
-    })
+    try {
+      const filePath = `audio/${new Date().toISOString()}.webm`;
+      const storageRef = ref(storage, filePath);
+      const snapshot = await uploadBytes(storageRef, audioBlob);
+      const downloadURL = await getDownloadURL(snapshot.ref);
+
+      addAudio({
+        id: filePath, // Use file path as ID for deletion
+        title,
+        description,
+        tags,
+        url: downloadURL,
+      });
+      
+      setOpen(false);
+      
+      toast({
+          title: 'Upload Successful',
+          description: 'Your audio has been shared anonymously.'
+      })
+    } catch (error) {
+        setRecordingState('recorded');
+        console.error('Upload error', error);
+        toast({
+            variant: 'destructive',
+            title: 'Upload Failed',
+            description: 'Could not upload your audio to the server. Please try again.',
+        });
+    }
   };
 
   const resetState = () => {
@@ -212,6 +232,7 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
       setTags([]);
       setNewTag('');
       setAudioDataUri(null);
+      setAudioBlob(null);
       setRecordingState('idle');
       mediaRecorderRef.current = null;
   }
@@ -260,13 +281,14 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
                     </Button>
                 )}
                 {(recordingState === 'recorded' || recordingState === 'uploading') && audioDataUri && (
-                    <div className="w-full flex flex-col items-center gap-2">
-                      <audio key={audioDataUri} src={audioDataUri} controls className="w-full rounded-md" />
-                      <Button onClick={() => {
-                          setAudioDataUri(null);
-                          setRecordingState('idle');
-                      }} variant="ghost" size="sm" disabled={recordingState === 'uploading'} className="w-full">Record again</Button>
-                    </div>
+                  <div className="w-full flex flex-col items-center gap-2">
+                    <audio key={audioDataUri} src={audioDataUri} controls className="w-full rounded-md" />
+                    <Button onClick={() => {
+                        setAudioDataUri(null);
+                        setAudioBlob(null);
+                        setRecordingState('idle');
+                    }} variant="ghost" size="sm" disabled={recordingState === 'uploading'} className="w-full">Record again</Button>
+                  </div>
                 )}
             </div>
           </div>

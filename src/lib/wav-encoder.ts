@@ -1,3 +1,4 @@
+
 // Function to convert an AudioBuffer to a WAV file (Blob)
 // Thanks to https://github.com/mattdiamond/Recorderjs
 export function audioBufferToWav(buffer: AudioBuffer): Blob {

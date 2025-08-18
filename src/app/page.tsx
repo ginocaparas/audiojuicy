@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -23,7 +24,7 @@ export default function Home() {
     setAudioList(prevList => [newAudio, ...prevList]);
   };
   
-  const deleteAudio = (id: string) => {
+  const deleteAudioFromList = (id: string) => {
     setAudioList(prevList => prevList.filter(audio => audio.id !== id));
   };
 
@@ -57,7 +58,7 @@ export default function Home() {
           {filteredAudioList.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredAudioList.map(audio => (
-                <AudioCard key={audio.id} audio={audio} deleteAudio={deleteAudio} />
+                <AudioCard key={audio.id} audio={audio} deleteAudioFromList={deleteAudioFromList} />
               ))}
             </div>
           ) : (
