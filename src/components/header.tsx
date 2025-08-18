@@ -23,8 +23,8 @@ export function Header() {
       <div className="container mx-auto flex h-16 items-center justify-between px-4 md:px-6">
         <Link href="/">
             <Image
-            src="https://i.imgur.com/qz57lvV.png"
-            alt="WhisperWaves Logo"
+            src="src/app/audiojuicy-logo.png"
+            alt="AudioJuicy Logo"
             width={150}
             height={50}
             data-ai-hint="logo brand"
