@@ -25,11 +25,11 @@ import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { getAITags } from '@/app/actions';
 import { audioBufferToWav } from '@/lib/wav-encoder';
 import { Progress } from '@/components/ui/progress';
+import { useRouter } from 'next/navigation';
 
 
 interface UploadAudioDialogProps {
   children: ReactNode;
-  addAudio: (audio: AudioData) => void;
 }
 
 type RecordingState = 'idle' | 'recording' | 'recorded' | 'generating_tags' | 'uploading' | 'success';
@@ -37,7 +37,7 @@ type RecordingState = 'idle' | 'recording' | 'recorded' | 'generating_tags' | 'u
 const RECORDING_LIMIT_MS = 15 * 60 * 1000; // 15 minutes
 const URL_REGEX = /(((https?:\/\/)|(www\.))[^\s]+)/g;
 
-export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps) {
+export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -54,6 +54,7 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
   const streamRef = useRef<MediaStream | null>(null);
   const recordingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const { toast } = useToast();
+  const router = useRouter();
   
   const handleDescriptionChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const value = e.target.value;
@@ -224,22 +225,13 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
             storagePath,
             createdAt: serverTimestamp(),
           });
-    
-          addAudio({
-            id: docRef.id,
-            title,
-            description,
-            tags,
-            url: downloadURL,
-            storagePath,
-            createdAt: new Date(),
-          });
           
           setRecordingState('success');
           toast({
               title: 'Upload Successful',
               description: 'Your audio has been shared anonymously.'
           });
+          router.refresh();
           setTimeout(() => {
             setOpen(false);
           }, 1000);

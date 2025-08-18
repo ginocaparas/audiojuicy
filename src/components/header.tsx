@@ -31,7 +31,7 @@ export function Header() {
             />
         </Link>
         <div className="flex items-center gap-4">
-            <UploadAudioDialog addAudio={() => {}}>
+            <UploadAudioDialog>
                 <Button>
                     <UploadCloud className="mr-2 h-5 w-5" />
                     Upload
@@ -71,3 +71,5 @@ export function Header() {
     </header>
   );
 }
+
+    
