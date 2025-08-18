@@ -1,31 +1,11 @@
 
 import { Header } from '@/components/header';
 import { AudioList } from '@/components/audio-list';
-import type { AudioData } from '@/components/audio-list';
-import { collection, getDocs, orderBy, query } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
-
-
-async function getAudio(): Promise<AudioData[]> {
-    try {
-        const audioCollection = collection(db, 'audio');
-        const q = query(audioCollection, orderBy('createdAt', 'desc'));
-        const querySnapshot = await getDocs(q);
-        const fetchedAudio = querySnapshot.docs.map(doc => ({
-            id: doc.id,
-            ...doc.data(),
-            createdAt: doc.data().createdAt.toDate(),
-        } as AudioData));
-        return fetchedAudio;
-    } catch (error) {
-        console.error("Error fetching audio files:", error);
-        return [];
-    }
-}
+import { getAudioList } from '@/app/actions';
 
 
 export default async function Home() {
-  const initialAudioList = await getAudio();
+  const initialAudioList = await getAudioList();
 
   return (
     <div className="flex min-h-screen w-full flex-col">
