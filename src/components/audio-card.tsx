@@ -22,6 +22,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { storage, db } from '@/lib/firebase';
 import { ref, deleteObject } from 'firebase/storage';
