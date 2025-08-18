@@ -28,18 +28,18 @@ interface UploadAudioDialogProps {
 type RecordingState = 'idle' | 'recording' | 'recorded' | 'uploading';
 
 const blobToDataURL = (blob: Blob): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        if (reader.error) {
-          reject(reader.error);
-        } else {
-          resolve(reader.result as string);
-        }
-      };
-      reader.onerror = reject;
-      reader.readAsDataURL(blob);
-    });
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (reader.error) {
+        reject(reader.error);
+      } else {
+        resolve(reader.result as string);
+      }
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
 };
 
 export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps) {

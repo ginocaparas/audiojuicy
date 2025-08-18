@@ -45,7 +45,10 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
     const handleTimeUpdate = () => setCurrentTime(audio.currentTime);
     const handlePlay = () => setIsPlaying(true);
     const handlePause = () => setIsPlaying(false);
-    const handleEnded = () => setIsPlaying(false);
+    const handleEnded = () => {
+      setIsPlaying(false);
+      setCurrentTime(0);
+    };
     const handleError = (e: Event) => {
       console.error("Audio player error", e);
       setIsLoading(false);
@@ -70,7 +73,7 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
       audio.removeEventListener('ended', handleEnded);
       audio.removeEventListener('error', handleError);
     };
-  }, []);
+  }, [src]); // Re-run this effect when src changes
 
   const togglePlayPause = () => {
     const audio = audioRef.current;
@@ -126,7 +129,7 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
                 step={0.1}
                 onValueChange={handleTimeSeek}
                 className="w-full"
-                disabled={isLoading}
+                disabled={isLoading || !isFinite(duration)}
             />
             <span className="text-xs text-muted-foreground w-12 text-center">{formatTime(duration)}</span>
         </div>
