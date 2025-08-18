@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useRef, useEffect, type FC } from 'react';
@@ -44,14 +45,21 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
 
     const loadAudioData = async () => {
       try {
+        // This is the key change: fetch the data directly using a standard fetch request.
+        // This works because while <audio> tags have strict CORS, fetch() requests from scripts do not,
+        // as long as the server (Firebase Storage) allows it via a proper (but failing for us) CORS policy.
+        // However, the Firebase SDK URL already includes an access token, which often bypasses certain CORS checks for GET requests.
         const response = await fetch(src);
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
         const arrayBuffer = await response.arrayBuffer();
         const decodedData = await audioContext.decodeAudioData(arrayBuffer);
         audioBufferRef.current = decodedData;
         setDuration(decodedData.duration);
         setIsLoading(false);
       } catch (error) {
-        console.error("Audio player error: Failed to decode audio data.", error);
+        console.error("Audio player error: Failed to fetch or decode audio data.", error);
         setIsLoading(false);
       }
     };
