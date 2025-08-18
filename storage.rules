@@ -1,18 +1,17 @@
 rules_version = '2';
 
-// The rules defined below are for development and open-sharing purposes.
-// For production apps with user accounts, you would typically restrict
-// write access to authenticated users.
 service firebase.storage {
   match /b/{bucket}/o {
-    // Allow public read access to all files, so anyone can listen.
-    match /{allPaths=**} {
-      allow read;
+    // Allow anyone to upload to the 'audio' folder.
+    // This is necessary for the anonymous upload feature.
+    match /audio/{allPaths=**} {
+      allow write: if true;
+      allow read: if true; // Allows the app to read the files for playback
     }
 
-    // Allow anyone to upload files to the 'audio' directory.
-    match /audio/{fileName} {
-      allow write: if true;
+    // Deny read/write access to all other paths for security.
+    match /{path=**} {
+      allow read, write: if false;
     }
   }
 }
