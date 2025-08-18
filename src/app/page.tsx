@@ -15,7 +15,7 @@ export default async function Home() {
       </main>
       <footer className="py-6 px-4 md:px-6 border-t">
         <div className="container mx-auto text-center text-sm text-muted-foreground">
-          <p>WhisperWaves - Share your voice, stay anonymous.</p>
+          <p>AudioJuicy - Share your voice, stay anonymous.</p>
           <p className="mt-1">All uploads are automatically deleted after 7 days.</p>
         </div>
       </footer>
