@@ -2,29 +2,41 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Badge } from '@/components/ui/badge';
 import { AudioPlayer } from '@/components/audio-player';
 import type { AudioData } from '@/app/page';
-import { Tag, Download, FileType, Loader2 } from 'lucide-react';
+import { Tag, Download, FileType, Loader2, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu"
 import { useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
-import { audioBufferToWav } from '@/lib/wav-encoder';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
 
 interface AudioCardProps {
   audio: AudioData;
+  deleteAudio: (id: string) => void;
 }
 
 const audioContext = typeof window !== 'undefined' ? new window.AudioContext() : null;
 
-export function AudioCard({ audio }: AudioCardProps) {
+export function AudioCard({ audio, deleteAudio }: AudioCardProps) {
   const [isDownloading, setIsDownloading] = useState(false);
   const { toast } = useToast();
 
-  const handleDownload = async () => {
+  const handleDownload = async (format: 'wav' | 'mp3') => {
     if (!audioContext) {
         toast({ variant: 'destructive', title: 'Error', description: 'Audio context not available.' });
         return;
@@ -33,17 +45,15 @@ export function AudioCard({ audio }: AudioCardProps) {
     try {
       const response = await fetch(audio.url);
       const arrayBuffer = await response.arrayBuffer();
-      const decodedData = await audioContext.decodeAudioData(arrayBuffer);
-      const wavBlob = audioBufferToWav(decodedData);
-      
-      const url = URL.createObjectURL(wavBlob);
+
       const a = document.createElement('a');
-      a.href = url;
-      a.download = `${audio.title.replace(/[^a-z0-9]/gi, '_')}.wav`;
+      const blob = new Blob([arrayBuffer], { type: `audio/${format}` });
+      a.href = URL.createObjectURL(blob);
+      a.download = `${audio.title.replace(/[^a-z0-9]/gi, '_')}.${format}`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      URL.revokeObjectURL(a.href);
 
     } catch (error) {
         console.error('Download error:', error);
@@ -71,7 +81,7 @@ export function AudioCard({ audio }: AudioCardProps) {
             <AudioPlayer src={audio.url} />
         </div>
       </CardContent>
-      <CardFooter className="p-3 pt-0">
+      <CardFooter className="p-3 pt-0 flex gap-2">
          <DropdownMenu>
             <DropdownMenuTrigger asChild>
                  <Button variant="outline" size="sm" className="w-full" disabled={isDownloading}>
@@ -80,12 +90,36 @@ export function AudioCard({ audio }: AudioCardProps) {
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuItem onClick={handleDownload}>
+                <DropdownMenuItem onClick={() => handleDownload('wav')}>
                     <FileType className="mr-2 h-4 w-4" />
                     <span>Download as WAV</span>
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleDownload('mp3')}>
+                    <FileType className="mr-2 h-4 w-4" />
+                    <span>Download as MP3</span>
+                </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>
+
+        <AlertDialog>
+            <AlertDialogTrigger asChild>
+                <Button variant="destructive" size="sm">
+                    <Trash2 className="h-4 w-4" />
+                </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                <AlertDialogDescription>
+                    This action cannot be undone. This will permanently delete this audio whisper.
+                </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={() => deleteAudio(audio.id)}>Delete</AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
       </CardFooter>
     </Card>
   );
