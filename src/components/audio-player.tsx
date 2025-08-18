@@ -24,6 +24,8 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
       setIsPlaying(false);
       setCurrentTime(0);
       setDuration(0);
+      
+      // Explicitly set src and load it
       audio.src = src;
       audio.load();
     }
@@ -73,11 +75,12 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
       audio.removeEventListener('ended', handleEnded);
       audio.removeEventListener('error', handleError);
     };
-  }, [src]); // Re-run this effect when src changes
+  }, []); // This effect should only run once to attach event listeners
 
   const togglePlayPause = () => {
     const audio = audioRef.current;
-    if (!audio) return;
+    if (!audio || isLoading) return;
+
     if (isPlaying) {
       audio.pause();
     } else {
