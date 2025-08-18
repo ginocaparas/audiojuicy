@@ -85,7 +85,7 @@ export function AudioList({ initialAudioList }: AudioListProps) {
              </div>
              <h2 className="mt-6 text-2xl font-semibold">No Whispers Found</h2>
              <p className="mt-2 text-muted-foreground">
-                It's quiet in here. Be the first to upload an audio whisper.
+                It's quiet in here. Be the first to upload an AudioJuicy whisper.
              </p>
         </div>
       )}
