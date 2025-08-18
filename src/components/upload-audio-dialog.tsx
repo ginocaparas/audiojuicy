@@ -260,12 +260,12 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
                     </Button>
                 )}
                 {(recordingState === 'recorded' || recordingState === 'uploading') && audioDataUri && (
-                    <div className="w-full flex items-center gap-2">
-                      <audio key={audioDataUri} src={audioDataUri} controls className="flex-1 rounded-md" />
+                    <div className="w-full flex flex-col items-center gap-2">
+                      <audio key={audioDataUri} src={audioDataUri} controls className="w-full rounded-md" />
                       <Button onClick={() => {
                           setAudioDataUri(null);
                           setRecordingState('idle');
-                      }} variant="ghost" size="sm" disabled={recordingState === 'uploading'}>Record again</Button>
+                      }} variant="ghost" size="sm" disabled={recordingState === 'uploading'} className="w-full">Record again</Button>
                     </div>
                 )}
             </div>
