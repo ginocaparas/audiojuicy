@@ -5,7 +5,9 @@
     "responseHeader": [
       "Content-Type",
       "Authorization",
-      "*"
+      "Content-Length",
+      "User-Agent",
+      "X-Firebase-Storage-Version"
     ],
     "maxAgeSeconds": 3600
   }
