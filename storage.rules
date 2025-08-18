@@ -1,17 +1,10 @@
+
 rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    // Allow anyone to upload to the 'audio' folder.
-    // This is necessary for the anonymous upload feature.
     match /audio/{allPaths=**} {
-      allow write: if true;
-      allow read: if true; // Allows the app to read the files for playback
-    }
-
-    // Deny read/write access to all other paths for security.
-    match /{path=**} {
-      allow read, write: if false;
+      allow read, write: if true;
     }
   }
 }
