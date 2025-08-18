@@ -16,31 +16,29 @@ import {
 } from '@/components/ui/dropdown-menu';
 import Link from 'next/link';
 
-// @ts-ignore
-// We will pass this via context later.
-export function Header({ addAudio }) {
-  const { user, signOut } = useAuth();
+export function Header() {
+  const { user, signOut, isAdmin } = useAuth();
   return (
     <header className="sticky top-0 z-40 w-full border-b bg-background/80 backdrop-blur-sm">
       <div className="container mx-auto flex h-16 items-center justify-between px-4 md:px-6">
         <Link href="/">
             <Image
-            src="https://placehold.co/150x50.png"
-            alt="AudioJuicy Logo"
+            src="https://i.imgur.com/qz57lvV.png"
+            alt="WhisperWaves Logo"
             width={150}
             height={50}
             data-ai-hint="logo brand"
             />
         </Link>
         <div className="flex items-center gap-4">
-            <UploadAudioDialog addAudio={addAudio}>
-            <Button>
-                <UploadCloud className="mr-2 h-5 w-5" />
-                Upload
-            </Button>
+            <UploadAudioDialog addAudio={() => {}}>
+                <Button>
+                    <UploadCloud className="mr-2 h-5 w-5" />
+                    Upload
+                </Button>
             </UploadAudioDialog>
 
-            {user && (
+            {user && isAdmin && (
                  <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button variant="ghost" className="relative h-8 w-8 rounded-full">

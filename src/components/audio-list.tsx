@@ -4,12 +4,9 @@
 import { useState, useMemo, useEffect } from 'react';
 import { AudioCard } from '@/components/audio-card';
 import { Input } from '@/components/ui/input';
-import { Search, Loader2 } from 'lucide-react';
+import { Search } from 'lucide-react';
 import Image from 'next/image';
 import { Skeleton } from '@/components/ui/skeleton';
-import { collection, getDocs, orderBy, query } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
-
 
 export interface AudioData {
   id: string;
@@ -22,37 +19,25 @@ export interface AudioData {
 }
 
 interface AudioListProps {
-    audioList: AudioData[];
-    setAudioList: React.Dispatch<React.SetStateAction<AudioData[]>>;
+    initialAudioList: AudioData[];
 }
 
-export function AudioList({ audioList, setAudioList }: AudioListProps) {
+export function AudioList({ initialAudioList }: AudioListProps) {
   const [searchTerm, setSearchTerm] = useState('');
-  const [isLoading, setIsLoading] = useState(true);
+  const [audioList, setAudioList] = useState(initialAudioList);
+  const [isLoading, setIsLoading] = useState(initialAudioList === null);
 
   useEffect(() => {
-    const fetchAudio = async () => {
-        setIsLoading(true);
-        try {
-            const audioCollection = collection(db, 'audio');
-            const q = query(audioCollection, orderBy('createdAt', 'desc'));
-            const querySnapshot = await getDocs(q);
-            const fetchedAudio = querySnapshot.docs.map(doc => ({
-              id: doc.id,
-              ...doc.data(),
-              createdAt: doc.data().createdAt.toDate(),
-            } as AudioData));
-            setAudioList(fetchedAudio);
-          } catch (error) {
-            console.error("Error fetching audio files:", error);
-          } finally {
-              setIsLoading(false);
-          }
+    if (initialAudioList !== null) {
+      setAudioList(initialAudioList);
+      setIsLoading(false);
     }
-    fetchAudio();
-  }, [setAudioList]);
-
+  }, [initialAudioList]);
   
+  const addAudio = (newAudio: AudioData) => {
+    setAudioList(prevList => [newAudio, ...prevList]);
+  };
+
   const deleteAudioFromList = (id: string) => {
     setAudioList(prevList => prevList.filter(audio => audio.id !== id));
   };

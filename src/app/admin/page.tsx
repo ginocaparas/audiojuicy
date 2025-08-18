@@ -13,12 +13,12 @@ export default function AdminPage() {
   const router = useRouter();
 
   useEffect(() => {
-    if (!loading && user) {
+    if (!loading && user && isAdmin) {
       router.push('/');
     }
-  }, [user, loading, router]);
+  }, [user, isAdmin, loading, router]);
 
-  if (loading || user) {
+  if (loading || (user && isAdmin)) {
     return (
       <div className="flex min-h-screen w-full items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin" />
@@ -31,8 +31,8 @@ export default function AdminPage() {
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
              <Image
-                src="https://placehold.co/200x80.png"
-                alt="AudioJuicy Logo"
+                src="https://i.imgur.com/qz57lvV.png"
+                alt="WhisperWaves Logo"
                 width={200}
                 height={80}
                 className="mx-auto"
