@@ -2,7 +2,7 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { AudioPlayer } from '@/components/audio-player';
-import type { AudioData } from '@/app/page';
+import type { AudioData } from '@/components/audio-list';
 import { Tag, Download, FileType, Loader2, Trash2, Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -52,6 +52,9 @@ export function AudioCard({ audio, deleteAudioFromList }: AudioCardProps) {
     setIsDownloading(true);
     try {
       const response = await fetch(audio.url);
+       if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
       const arrayBuffer = await response.arrayBuffer();
       const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
       
