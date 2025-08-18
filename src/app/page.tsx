@@ -95,7 +95,7 @@ export default function Home() {
       </main>
       <footer className="py-6 px-4 md:px-6 border-t">
         <div className="container mx-auto text-center text-sm text-muted-foreground">
-          WhisperWaves - Share your voice, stay anonymous.
+          AudioJuicy - Share your voice, stay anonymous.
         </div>
       </footer>
     </div>

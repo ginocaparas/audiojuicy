@@ -3,7 +3,7 @@ import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
 
 export const metadata: Metadata = {
-  title: 'WhisperWaves',
+  title: 'AudioJuicy',
   description: 'Anonymous audio sharing and listening.',
 };
 
