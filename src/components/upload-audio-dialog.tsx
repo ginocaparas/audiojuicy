@@ -19,6 +19,8 @@ import { Badge } from '@/components/ui/badge';
 import { getAITags } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import type { AudioData } from '@/app/page';
+import { encodeWAV } from '@/lib/wav-encoder';
+
 
 interface UploadAudioDialogProps {
   children: ReactNode;
@@ -26,6 +28,7 @@ interface UploadAudioDialogProps {
 }
 
 type RecordingState = 'idle' | 'recording' | 'recorded' | 'uploading';
+
 
 export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps) {
   const [open, setOpen] = useState(false);
@@ -43,19 +46,40 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      mediaRecorderRef.current = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+      const options = { mimeType: 'audio/webm' };
+      if (!MediaRecorder.isTypeSupported(options.mimeType)) {
+        console.warn(`${options.mimeType} is not supported, falling back to default`);
+        mediaRecorderRef.current = new MediaRecorder(stream);
+      } else {
+         mediaRecorderRef.current = new MediaRecorder(stream, options);
+      }
       const chunks: Blob[] = [];
 
       mediaRecorderRef.current.ondataavailable = (event) => {
         chunks.push(event.data);
       };
 
-      mediaRecorderRef.current.onstop = () => {
-        const blob = new Blob(chunks, { type: 'audio/webm' });
-        setAudioBlob(blob);
-        setAudioUrl(URL.createObjectURL(blob));
-        setRecordingState('recorded');
-        stream.getTracks().forEach(track => track.stop()); // Stop mic access
+      mediaRecorderRef.current.onstop = async () => {
+        const webmBlob = new Blob(chunks, { type: 'audio/webm' });
+        try {
+            const arrayBuffer = await webmBlob.arrayBuffer();
+            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+            const wavBlob = encodeWAV(audioBuffer);
+            setAudioBlob(wavBlob);
+            setAudioUrl(URL.createObjectURL(wavBlob));
+            setRecordingState('recorded');
+        } catch(e) {
+            console.error('Failed to convert to WAV', e);
+            toast({
+                variant: 'destructive',
+                title: 'Conversion Error',
+                description: 'Could not convert audio to a playable format.',
+              });
+            setRecordingState('idle');
+        } finally {
+            stream.getTracks().forEach(track => track.stop()); // Stop mic access
+        }
       };
 
       mediaRecorderRef.current.start();
@@ -223,7 +247,7 @@ export function UploadAudioDialog({ children, addAudio }: UploadAudioDialogProps
                     <div className="w-full flex items-center gap-2">
                       <audio src={audioUrl} controls className="flex-1 rounded-md" />
                       <Button onClick={() => {
-                          URL.revokeObjectURL(audioUrl);
+                          if (audioUrl) URL.revokeObjectURL(audioUrl);
                           setRecordingState('idle');
                           setAudioUrl(null);
                           setAudioBlob(null);
