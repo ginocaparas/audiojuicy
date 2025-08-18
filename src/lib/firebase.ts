@@ -12,6 +12,7 @@ const firebaseConfig = {
   apiKey: 'AIzaSyCzkSgFznNU28DDU7dGDafqYFCwApC55JI',
   authDomain: 'whisperwaves-jtpeu.firebaseapp.com',
   messagingSenderId: '962056902526',
+  measurementId: '',
 };
 
 // Initialize Firebase
