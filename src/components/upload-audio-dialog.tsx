@@ -22,7 +22,7 @@ import type { AudioData } from '@/components/audio-list';
 import { storage, db } from '@/lib/firebase';
 import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
-import { getAITags } from '@/app/actions';
+import { getAITags, checkAndIncrementUploadCount } from '@/app/actions';
 import { audioBufferToWav } from '@/lib/wav-encoder';
 import { Progress } from '@/components/ui/progress';
 import { useRouter } from 'next/navigation';
@@ -186,9 +186,20 @@ export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
       });
       return;
     }
-    
+
     setRecordingState('uploading');
     setUploadProgress(0);
+
+    const limitCheck = await checkAndIncrementUploadCount();
+    if (!limitCheck.success) {
+        toast({
+            variant: 'destructive',
+            title: 'Upload Limit Reached',
+            description: limitCheck.error,
+        });
+        setRecordingState('recorded');
+        return;
+    }
     
     const uniqueFileName = `${Date.now()}.webm`;
     const storagePath = `audio/${uniqueFileName}`;
