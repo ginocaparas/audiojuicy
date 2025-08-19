@@ -26,6 +26,7 @@ import { getAITags, checkAndIncrementUploadCount } from '@/app/actions';
 import { audioBufferToWav } from '@/lib/wav-encoder';
 import { Progress } from '@/components/ui/progress';
 import { useRouter } from 'next/navigation';
+import { useAuth } from '@/hooks/use-auth';
 
 
 interface UploadAudioDialogProps {
@@ -55,6 +56,7 @@ export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
   const recordingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const { toast } = useToast();
   const router = useRouter();
+  const { user } = useAuth();
   
   const handleDescriptionChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const value = e.target.value;
@@ -190,15 +192,18 @@ export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
     setRecordingState('uploading');
     setUploadProgress(0);
 
-    const limitCheck = await checkAndIncrementUploadCount();
-    if (!limitCheck.success) {
-        toast({
-            variant: 'destructive',
-            title: 'Upload Limit Reached',
-            description: limitCheck.error,
-        });
-        setRecordingState('recorded');
-        return;
+    // Only check the limit for anonymous users
+    if (!user) {
+        const limitCheck = await checkAndIncrementUploadCount();
+        if (!limitCheck.success) {
+            toast({
+                variant: 'destructive',
+                title: 'Upload Limit Reached',
+                description: limitCheck.error,
+            });
+            setRecordingState('recorded');
+            return;
+        }
     }
     
     const uniqueFileName = `${Date.now()}.webm`;
@@ -240,7 +245,7 @@ export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
           setRecordingState('success');
           toast({
               title: 'Upload Successful',
-              description: 'Your audio has been shared anonymously.'
+              description: 'Your audio has been shared.'
           });
           router.refresh();
           setTimeout(() => {
@@ -417,12 +422,10 @@ export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
             disabled={recordingState === 'idle' || recordingState === 'recording' || recordingState === 'generating_tags' || recordingState === 'uploading' || !title || !description || tags.length === 0 || !!descriptionError}
           >
             {(recordingState === 'uploading' || recordingState === 'generating_tags') ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UploadCloud className="mr-2 h-4 w-4" />}
-            Upload Anonymously
+            { user ? 'Upload' : 'Upload Anonymously' }
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
 }
-
-    
