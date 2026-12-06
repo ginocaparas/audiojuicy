@@ -104,6 +104,30 @@ export async function getAudioListByUsername(username: string): Promise<AudioDat
     }
 }
 
+export async function getAudioById(id: string): Promise<AudioData | null> {
+    if (!id) return null;
+    try {
+        const docSnap = await getDoc(doc(db, 'audio', id));
+        if (!docSnap.exists()) return null;
+        const data = docSnap.data();
+        return {
+            id: docSnap.id,
+            title: data.title,
+            description: data.description,
+            tags: data.tags,
+            url: data.url,
+            storagePath: data.storagePath,
+            durationSeconds: typeof data.durationSeconds === 'number' ? data.durationSeconds : undefined,
+            userId: typeof data.userId === 'string' ? data.userId : undefined,
+            username: typeof data.username === 'string' ? data.username : undefined,
+            createdAt: data.createdAt?.toDate ? data.createdAt.toDate().toISOString() : new Date().toISOString(),
+        };
+    } catch (error) {
+        console.error("Error fetching audio by id:", error);
+        return null;
+    }
+}
+
 export async function checkAndIncrementUploadCount(): Promise<{ success: boolean; error?: string }> {
   const UPLOAD_LIMIT = 10;
   const headersList = await headers();

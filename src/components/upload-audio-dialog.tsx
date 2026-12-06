@@ -316,6 +316,9 @@ export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 py-4">
+          <p className="text-xs italic text-muted-foreground">
+            Currently logged in as {user ? (username || user.displayName || 'user') : 'anonymous'}
+          </p>
           <div className="flex items-center gap-2">
             {recordingState === 'idle' && (
               <Button onClick={startRecording} variant="outline" className="w-full">

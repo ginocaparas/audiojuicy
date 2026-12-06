@@ -134,7 +134,9 @@ export function AudioCard({ audio, deleteAudioFromList }: AudioCardProps) {
     <Card className="flex flex-col bg-card/50">
       <CardHeader>
         <CardTitle>
-          {audio.title}
+          <Link href={`/audio/${audio.id}`} className="hover:text-accent hover:underline">
+            {audio.title}
+          </Link>
           {durationSeconds !== null && durationSeconds > 0 && (
             <span className="ml-2 text-base font-normal text-muted-foreground">
               ({formatDuration(durationSeconds)})
@@ -144,7 +146,7 @@ export function AudioCard({ audio, deleteAudioFromList }: AudioCardProps) {
         {audio.username ? (
           <Link
             href={`/u/${encodeURIComponent(audio.username)}`}
-            className="text-xs text-muted-foreground hover:text-primary hover:underline w-fit"
+            className="text-xs text-muted-foreground hover:text-accent hover:underline w-fit"
           >
             @{audio.username}
           </Link>
