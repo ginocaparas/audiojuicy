@@ -69,7 +69,23 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({ src, onDurationLoaded }) => 
     setErrorMessage(null);
 
     try {
-      const response = await fetch(src);
+      let fetchUrl = src;
+      if (src.startsWith('/api/r2/audio/')) {
+        const storagePath = src.slice('/api/r2/audio/'.length);
+        const tokenRes = await fetch('/api/r2/playback-token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ storagePath }),
+        });
+        if (!tokenRes.ok) {
+          setErrorMessage('Unable to authorize audio playback.');
+          return null;
+        }
+        const tokenData = await tokenRes.json();
+        fetchUrl = tokenData.url;
+      }
+
+      const response = await fetch(fetchUrl);
       if (!response.ok) {
         const message =
           response.status === 402

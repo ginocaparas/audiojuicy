@@ -66,7 +66,21 @@ export function AudioCard({ audio, deleteAudioFromList }: AudioCardProps) {
     }
     setIsDownloading(true);
     try {
-      const response = await fetch(playbackSrc);
+      let fetchUrl = playbackSrc;
+      if (playbackSrc.startsWith('/api/r2/audio/')) {
+        const tokenRes = await fetch('/api/r2/playback-token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ storagePath: audio.storagePath }),
+        });
+        if (!tokenRes.ok) {
+          throw new Error(`Token request failed: ${tokenRes.status}`);
+        }
+        const tokenData = await tokenRes.json();
+        fetchUrl = tokenData.url;
+      }
+
+      const response = await fetch(fetchUrl);
        if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
