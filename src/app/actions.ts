@@ -47,7 +47,8 @@ export async function getAudioList(): Promise<AudioData[]> {
 
 export async function checkAndIncrementUploadCount(): Promise<{ success: boolean; error?: string }> {
   const UPLOAD_LIMIT = 10;
-  const ip = headers().get('x-forwarded-for') || 'unknown';
+  const headersList = await headers();
+  const ip = headersList.get('x-forwarded-for') || 'unknown';
 
   if (ip === 'unknown') {
     // Cannot determine IP, so we can't enforce the limit.
