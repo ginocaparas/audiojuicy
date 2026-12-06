@@ -1,14 +1,12 @@
 
 'use client';
 
-import { useState, useMemo, useEffect, useTransition } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { AudioCard } from '@/components/audio-card';
 import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { Search, RefreshCw, Loader2 } from 'lucide-react';
+import { Search } from 'lucide-react';
 import Image from 'next/image';
 import { Skeleton } from '@/components/ui/skeleton';
-import { getAudioList } from '@/app/actions';
 
 export interface AudioData {
   id: string;
@@ -31,7 +29,6 @@ export function AudioList({ initialAudioList }: AudioListProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [audioList, setAudioList] = useState(initialAudioList.map(a => ({...a, createdAt: new Date(a.createdAt)})));
   const [isLoading, setIsLoading] = useState(initialAudioList === null);
-  const [isRefreshing, startRefreshTransition] = useTransition();
 
   useEffect(() => {
     if (initialAudioList !== null) {
@@ -64,13 +61,6 @@ export function AudioList({ initialAudioList }: AudioListProps) {
   const deleteAudioFromList = (id: string) => {
     setAudioList(prevList => prevList.filter(audio => audio.id !== id));
   };
-  
-  const handleRefresh = () => {
-    startRefreshTransition(async () => {
-        const refreshedList = await getAudioList();
-        setAudioList(refreshedList.map(a => ({...a, createdAt: new Date(a.createdAt)})));
-    });
-  };
 
   const filteredAudioList = useMemo(() => {
     if (!searchTerm) return audioList;
@@ -84,8 +74,8 @@ export function AudioList({ initialAudioList }: AudioListProps) {
 
   return (
     <div className="container mx-auto px-4 md:px-6 py-8">
-      <div className="mb-8 max-w-2xl mx-auto flex gap-2">
-        <div className="relative flex-grow">
+      <div className="mb-8 max-w-2xl mx-auto">
+        <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
           <Input
             type="search"
@@ -95,10 +85,6 @@ export function AudioList({ initialAudioList }: AudioListProps) {
             onChange={(e) => setSearchTerm(e.target.value)}
           />
         </div>
-        <Button onClick={handleRefresh} variant="outline" size="icon" disabled={isRefreshing}>
-            {isRefreshing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-            <span className="sr-only">Refresh</span>
-        </Button>
       </div>
       {isLoading ? (
          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

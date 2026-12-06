@@ -76,6 +76,34 @@ export async function getUserAudioList(userId: string): Promise<AudioData[]> {
     }
 }
 
+export async function getAudioListByUsername(username: string): Promise<AudioData[]> {
+    if (!username) return [];
+    try {
+        const audioCollection = collection(db, 'audio');
+        const q = query(audioCollection, where('username', '==', username));
+        const querySnapshot = await getDocs(q);
+        const fetchedAudio = querySnapshot.docs.map(docSnap => {
+            const data = docSnap.data();
+            return {
+                id: docSnap.id,
+                title: data.title,
+                description: data.description,
+                tags: data.tags,
+                url: data.url,
+                storagePath: data.storagePath,
+                durationSeconds: typeof data.durationSeconds === 'number' ? data.durationSeconds : undefined,
+                userId: typeof data.userId === 'string' ? data.userId : undefined,
+                username: typeof data.username === 'string' ? data.username : undefined,
+                createdAt: data.createdAt?.toDate ? data.createdAt.toDate().toISOString() : new Date().toISOString(),
+            };
+        });
+        return fetchedAudio.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    } catch (error) {
+        console.error("Error fetching audio files by username:", error);
+        return [];
+    }
+}
+
 export async function checkAndIncrementUploadCount(): Promise<{ success: boolean; error?: string }> {
   const UPLOAD_LIMIT = 10;
   const headersList = await headers();

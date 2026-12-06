@@ -3,7 +3,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Badge } from '@/components/ui/badge';
 import { AudioPlayer } from '@/components/audio-player';
 import type { AudioData } from '@/components/audio-list';
-import { Tag, Download, FileType, Loader2, Trash2, Eye, EyeOff } from 'lucide-react';
+import { Tag, Download, FileType, Loader2, Trash2 } from 'lucide-react';
+import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -47,7 +48,6 @@ export function AudioCard({ audio, deleteAudioFromList }: AudioCardProps) {
   );
   const { toast } = useToast();
   const { user, isAdmin } = useAuth();
-  const canDelete = isAdmin || (Boolean(user?.uid) && audio.userId === user?.uid);
 
   const formatDuration = (seconds: number) => {
     const total = Math.max(0, Math.round(seconds));
@@ -141,10 +141,20 @@ export function AudioCard({ audio, deleteAudioFromList }: AudioCardProps) {
             </span>
           )}
         </CardTitle>
-        <CardDescription>
+        {audio.username ? (
+          <Link
+            href={`/u/${encodeURIComponent(audio.username)}`}
+            className="text-xs text-muted-foreground hover:text-primary hover:underline w-fit"
+          >
+            @{audio.username}
+          </Link>
+        ) : (
+          <span className="text-xs text-muted-foreground">Anonymous</span>
+        )}
+        <CardDescription className="italic">
             {descriptionText}
             {isTruncated && (
-                 <Button variant="link" className="p-0 h-auto ml-1" onClick={() => setIsExpanded(!isExpanded)}>
+                 <Button variant="link" className="p-0 h-auto ml-1 not-italic" onClick={() => setIsExpanded(!isExpanded)}>
                     {isExpanded ? 'See Less' : 'See More'}
                 </Button>
             )}
@@ -164,46 +174,42 @@ export function AudioCard({ audio, deleteAudioFromList }: AudioCardProps) {
             />
         </div>
       </CardContent>
-      {(isAdmin || canDelete) && (
+      {isAdmin && (
         <CardFooter className="p-3 pt-0 flex gap-2 justify-end">
-          {isAdmin && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="w-full" disabled={isDownloading}>
-                  {isDownloading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
-                  Download
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuItem onClick={handleDownload}>
-                  <FileType className="mr-2 h-4 w-4" />
-                  <span>Download as WAV</span>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" className="w-full" disabled={isDownloading}>
+                {isDownloading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+                Download
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem onClick={handleDownload}>
+                <FileType className="mr-2 h-4 w-4" />
+                <span>Download as WAV</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
-          {canDelete && (
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button variant="destructive" size="sm" disabled={isDeleting}>
-                  {isDeleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    This action cannot be undone. This will permanently delete this audio whisper from the servers.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={handleDelete}>Delete</AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          )}
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="destructive" size="sm" disabled={isDeleting}>
+                {isDeleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  This action cannot be undone. This will permanently delete this audio whisper from the servers.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleDelete}>Delete</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </CardFooter>
       )}
     </Card>
