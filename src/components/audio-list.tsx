@@ -18,6 +18,8 @@ export interface AudioData {
   url: string;
   storagePath: string;
   durationSeconds?: number;
+  userId?: string;
+  username?: string;
   createdAt: any;
 }
 

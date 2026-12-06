@@ -3,7 +3,7 @@
 
 import { generateAudioTags } from '@/ai/flows/generate-audio-tags';
 import type { GenerateAudioTagsInput } from '@/ai/flows/generate-audio-tags';
-import { collection, getDocs, orderBy, query, limit, doc, getDoc, setDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { collection, getDocs, orderBy, query, limit, where, doc, getDoc, setDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { AudioData } from '@/components/audio-list';
 import { headers } from 'next/headers';
@@ -35,6 +35,8 @@ export async function getAudioList(): Promise<AudioData[]> {
                 url: data.url,
                 storagePath: data.storagePath,
                 durationSeconds: typeof data.durationSeconds === 'number' ? data.durationSeconds : undefined,
+                userId: typeof data.userId === 'string' ? data.userId : undefined,
+                username: typeof data.username === 'string' ? data.username : undefined,
                 // Convert Firestore Timestamp to Date, then to ISO string
                 createdAt: data.createdAt.toDate().toISOString(),
             };
@@ -42,6 +44,34 @@ export async function getAudioList(): Promise<AudioData[]> {
         return fetchedAudio;
     } catch (error) {
         console.error("Error fetching audio files:", error);
+        return [];
+    }
+}
+
+export async function getUserAudioList(userId: string): Promise<AudioData[]> {
+    if (!userId) return [];
+    try {
+        const audioCollection = collection(db, 'audio');
+        const q = query(audioCollection, where('userId', '==', userId));
+        const querySnapshot = await getDocs(q);
+        const fetchedAudio = querySnapshot.docs.map(docSnap => {
+            const data = docSnap.data();
+            return {
+                id: docSnap.id,
+                title: data.title,
+                description: data.description,
+                tags: data.tags,
+                url: data.url,
+                storagePath: data.storagePath,
+                durationSeconds: typeof data.durationSeconds === 'number' ? data.durationSeconds : undefined,
+                userId: typeof data.userId === 'string' ? data.userId : undefined,
+                username: typeof data.username === 'string' ? data.username : undefined,
+                createdAt: data.createdAt?.toDate ? data.createdAt.toDate().toISOString() : new Date().toISOString(),
+            };
+        });
+        return fetchedAudio.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    } catch (error) {
+        console.error("Error fetching user audio files:", error);
         return [];
     }
 }

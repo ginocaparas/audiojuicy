@@ -2,11 +2,20 @@ const ADMIN_EMAIL = 'gino@streamenginestudios.com';
 const FIREBASE_WEB_API_KEY =
   process.env.NEXT_PUBLIC_FIREBASE_API_KEY || 'AIzaSyCzkSgFznNU28DDU7dGDafqYFCwApC55JI';
 
+export interface VerifiedFirebaseUser {
+  uid: string;
+  email: string;
+  emailVerified: boolean;
+  isAdmin: boolean;
+}
+
 /**
- * Verifies a Firebase Auth ID token and confirms the user is the verified admin.
+ * Verifies a Firebase Auth ID token and returns the authenticated user's identity.
  */
-export async function verifyAdminIdToken(idToken: string): Promise<boolean> {
-  if (!idToken) return false;
+export async function verifyFirebaseIdToken(
+  idToken: string
+): Promise<VerifiedFirebaseUser | null> {
+  if (!idToken) return null;
 
   const response = await fetch(
     `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FIREBASE_WEB_API_KEY}`,
@@ -17,8 +26,26 @@ export async function verifyAdminIdToken(idToken: string): Promise<boolean> {
     }
   );
 
-  if (!response.ok) return false;
+  if (!response.ok) return null;
   const data = await response.json();
   const user = data?.users?.[0];
-  return Boolean(user && user.email === ADMIN_EMAIL && user.emailVerified === true);
+  if (!user || !user.localId) return null;
+
+  const email = typeof user.email === 'string' ? user.email : '';
+  const emailVerified = Boolean(user.emailVerified);
+
+  return {
+    uid: user.localId,
+    email,
+    emailVerified,
+    isAdmin: emailVerified && email === ADMIN_EMAIL,
+  };
+}
+
+/**
+ * Verifies a Firebase Auth ID token and confirms the user is the verified admin.
+ */
+export async function verifyAdminIdToken(idToken: string): Promise<boolean> {
+  const user = await verifyFirebaseIdToken(idToken);
+  return Boolean(user?.isAdmin);
 }

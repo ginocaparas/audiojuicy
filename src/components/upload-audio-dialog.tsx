@@ -54,7 +54,7 @@ export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
   const recordingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const { toast } = useToast();
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, username } = useAuth();
   
   const handleDescriptionChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const value = e.target.value;
@@ -213,6 +213,13 @@ export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
         xhr.send(uploadableBlob);
       });
 
+      const ownerPayload = user
+        ? {
+            userId: user.uid,
+            username: username || user.displayName || user.email?.split('@')[0] || 'User',
+          }
+        : {};
+
       const docRef = await addDoc(collection(db, 'audio'), {
         title,
         description,
@@ -220,6 +227,7 @@ export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
         url: publicUrl,
         storagePath,
         durationSeconds,
+        ...ownerPayload,
         createdAt: serverTimestamp(),
       });
 
@@ -233,6 +241,7 @@ export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
             url: publicUrl,
             storagePath,
             durationSeconds,
+            ...ownerPayload,
             createdAt: new Date().toISOString(),
           },
         })
