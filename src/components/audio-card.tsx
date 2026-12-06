@@ -44,6 +44,9 @@ export function AudioCard({ audio, deleteAudioFromList }: AudioCardProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const { toast } = useToast();
   const { user, isAdmin } = useAuth();
+  const playbackSrc = audio.url.includes('firebasestorage.googleapis.com')
+    ? audio.url
+    : `/api/r2/audio/${audio.storagePath}`;
 
   const handleDownload = async () => {
     if (!audioContext) {
@@ -52,7 +55,7 @@ export function AudioCard({ audio, deleteAudioFromList }: AudioCardProps) {
     }
     setIsDownloading(true);
     try {
-      const response = await fetch(audio.url);
+      const response = await fetch(playbackSrc);
        if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
@@ -137,7 +140,7 @@ export function AudioCard({ audio, deleteAudioFromList }: AudioCardProps) {
             ))}
         </div>
         <div className="mt-auto pt-4">
-            <AudioPlayer src={audio.url} />
+            <AudioPlayer src={playbackSrc} />
         </div>
       </CardContent>
       <CardFooter className="p-3 pt-0 flex gap-2">
