@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useRef, type ReactNode } from 'react';
-import { Mic, StopCircle, UploadCloud, Loader2, Wand2 } from 'lucide-react';
+import { Mic, StopCircle, UploadCloud, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -21,7 +21,7 @@ import { useToast } from '@/hooks/use-toast';
 import type { AudioData } from '@/components/audio-list';
 import { db } from '@/lib/firebase';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
-import { getAITags, checkAndIncrementUploadCount } from '@/app/actions';
+import { checkAndIncrementUploadCount } from '@/app/actions';
 import { Progress } from '@/components/ui/progress';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
@@ -31,7 +31,7 @@ interface UploadAudioDialogProps {
   children: ReactNode;
 }
 
-type RecordingState = 'idle' | 'recording' | 'recorded' | 'generating_tags' | 'uploading' | 'success';
+type RecordingState = 'idle' | 'recording' | 'recorded' | 'uploading' | 'success';
 
 const RECORDING_LIMIT_MS = 15 * 60 * 1000; // 15 minutes
 const URL_REGEX = /(((https?:\/\/)|(www\.))[^\s]+)/g;
@@ -42,7 +42,6 @@ export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
   const [description, setDescription] = useState('');
   const [descriptionError, setDescriptionError] = useState('');
   const [tags, setTags] = useState<string[]>([]);
-  const [suggestedTags, setSuggestedTags] = useState<string[]>([]);
   const [newTag, setNewTag] = useState('');
   const [recordingState, setRecordingState] = useState<RecordingState>('idle');
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
@@ -66,36 +65,6 @@ export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
     }
   }
 
-  const generateTags = async (blob: Blob) => {
-    setRecordingState('generating_tags');
-    try {
-      const reader = new FileReader();
-      reader.readAsDataURL(blob);
-      reader.onloadend = async () => {
-        const base64Audio = reader.result as string;
-        const result = await getAITags({
-          audioDataUri: base64Audio,
-          description: description || 'No description',
-        });
-
-        if (result.success && result.tags) {
-          setSuggestedTags(result.tags);
-        } else {
-          toast({ variant: 'destructive', title: 'Could not generate tags', description: result.error });
-        }
-        setRecordingState('recorded');
-      };
-      reader.onerror = () => {
-        toast({ variant: 'destructive', title: 'Tag generation failed', description: 'Could not read audio data.' });
-        setRecordingState('recorded');
-      };
-    } catch (error) {
-      console.error('Tag generation error:', error);
-      toast({ variant: 'destructive', title: 'Tag generation failed', description: 'Could not process audio for tag generation.' });
-      setRecordingState('recorded');
-    }
-  };
-
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -105,7 +74,6 @@ export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
       mediaRecorderRef.current = recorder;
       const chunks: Blob[] = [];
       
-      setSuggestedTags([]);
       setTags([]);
 
       recorder.ondataavailable = (event) => {
@@ -164,12 +132,6 @@ export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
       setNewTag('');
     }
   };
-  
-  const addSuggestedTag = (tag: string) => {
-    if (!tags.includes(tag) && tags.length < 10) {
-        setTags([...tags, tag]);
-    }
-  }
 
   const removeTag = (tagToRemove: string) => {
     setTags(tags.filter(tag => tag !== tagToRemove));
@@ -305,7 +267,6 @@ export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
       setDescription('');
       setDescriptionError('');
       setTags([]);
-      setSuggestedTags([]);
       setNewTag('');
       setAudioUrl(null);
       setAudioBlob(null);
@@ -322,7 +283,10 @@ export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
         }
     }}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="sm:max-w-[480px]">
+      <DialogContent
+        className="sm:max-w-[480px]"
+        onInteractOutside={(e) => e.preventDefault()}
+      >
         <DialogHeader>
           <DialogTitle>Share an AudioJuicy Whisper</DialogTitle>
           <DialogDescription>
@@ -330,6 +294,36 @@ export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 py-4">
+          <div className="flex items-center gap-2">
+            {recordingState === 'idle' && (
+              <Button onClick={startRecording} variant="outline" className="w-full">
+                <Mic className="mr-2 h-4 w-4" /> Start Recording
+              </Button>
+            )}
+            {recordingState === 'recording' && (
+              <Button onClick={stopRecording} variant="destructive" className="w-full animate-pulse">
+                <StopCircle className="mr-2 h-4 w-4" /> Stop Recording
+              </Button>
+            )}
+            {(recordingState !== 'idle' && recordingState !== 'recording') && audioUrl && (
+              <div className="w-full flex flex-col items-center gap-2">
+                <audio key={audioUrl} src={audioUrl} controls className="w-full rounded-md" />
+                <Button
+                  onClick={() => {
+                    setAudioUrl(null);
+                    setAudioBlob(null);
+                    setRecordingState('idle');
+                  }}
+                  variant="ghost"
+                  size="sm"
+                  disabled={recordingState === 'uploading'}
+                  className="w-full"
+                >
+                  Record again
+                </Button>
+              </div>
+            )}
+          </div>
           <div className="grid grid-cols-4 items-center gap-4">
             <Label htmlFor="title" className="text-right">
               Title
@@ -354,33 +348,6 @@ export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
              </div>
           </div>
           <div className="grid grid-cols-4 items-center gap-4">
-            <Label className="text-right">
-              Record
-            </Label>
-            <div className="col-span-3 flex items-center gap-2">
-                {recordingState === 'idle' && (
-                    <Button onClick={startRecording} variant="outline" className="flex-1">
-                        <Mic className="mr-2 h-4 w-4" /> Start Recording
-                    </Button>
-                )}
-                {recordingState === 'recording' && (
-                    <Button onClick={stopRecording} variant="destructive" className="flex-1 animate-pulse">
-                        <StopCircle className="mr-2 h-4 w-4" /> Stop Recording
-                    </Button>
-                )}
-                {(recordingState !== 'idle' && recordingState !== 'recording') && audioUrl && (
-                  <div className="w-full flex flex-col items-center gap-2">
-                    <audio key={audioUrl} src={audioUrl} controls className="w-full rounded-md" />
-                    <Button onClick={() => {
-                        setAudioUrl(null);
-                        setAudioBlob(null);
-                        setRecordingState('idle');
-                    }} variant="ghost" size="sm" disabled={recordingState === 'uploading'} className="w-full">Record again</Button>
-                  </div>
-                )}
-            </div>
-          </div>
-          <div className="grid grid-cols-4 items-center gap-4">
               <Label htmlFor="tags" className="text-right">
                   Tags
               </Label>
@@ -400,64 +367,33 @@ export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
                       placeholder="Type a tag and press Enter"
                       disabled={recordingState === 'uploading'}
                   />
-                  {audioBlob && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="mt-2 w-full"
-                      disabled={recordingState === 'generating_tags' || recordingState === 'uploading'}
-                      onClick={() => generateTags(audioBlob)}
-                    >
-                      {recordingState === 'generating_tags' ? (
-                        <Loader2 className="mr-2 h-3 w-3 animate-spin" />
-                      ) : (
-                        <Wand2 className="mr-2 h-3 w-3" />
-                      )}
-                      {recordingState === 'generating_tags' ? 'Generating tags...' : 'Suggest Tags with AI'}
-                    </Button>
-                  )}
               </div>
           </div>
-           {recordingState === 'generating_tags' && (
-             <div className="grid grid-cols-4 items-center gap-4">
-                <div className="col-start-2 col-span-3 flex items-center text-sm text-muted-foreground">
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Generating tags...
-                </div>
-             </div>
-           )}
-           {suggestedTags.length > 0 && (
-             <div className="grid grid-cols-4 items-center gap-4">
-                <Label className="text-right">
-                    Suggestions
-                </Label>
-                <div className="col-span-3">
-                    <div className="flex flex-wrap gap-2">
-                        {suggestedTags.map(tag => (
-                            <Badge key={tag} variant="outline" className="cursor-pointer" onClick={() => addSuggestedTag(tag)}>
-                                <Wand2 className="mr-1 h-3 w-3" /> {tag}
-                            </Badge>
-                        ))}
-                    </div>
-                </div>
-             </div>
-           )}
         </div>
-        <DialogFooter className="flex-col gap-2">
+        <DialogFooter className="flex-col gap-2 sm:flex-col">
           {recordingState === 'uploading' && (
             <div className="w-full">
                 <Progress value={uploadProgress} className="w-full" />
                 <p className="text-sm text-muted-foreground mt-2 text-center">Uploading... {Math.round(uploadProgress)}%</p>
             </div>
           )}
-          <Button
-            onClick={handleSubmit}
-            disabled={recordingState === 'idle' || recordingState === 'recording' || recordingState === 'generating_tags' || recordingState === 'uploading' || !title || !description || tags.length === 0 || !!descriptionError}
-          >
-            {(recordingState === 'uploading' || recordingState === 'generating_tags') ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UploadCloud className="mr-2 h-4 w-4" />}
-            { user ? 'Upload' : 'Upload Anonymously' }
-          </Button>
+          <div className="flex w-full justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setOpen(false)}
+              disabled={recordingState === 'uploading'}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleSubmit}
+              disabled={recordingState === 'idle' || recordingState === 'recording' || recordingState === 'uploading' || !title || !description || tags.length === 0 || !!descriptionError}
+            >
+              {recordingState === 'uploading' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UploadCloud className="mr-2 h-4 w-4" />}
+              { user ? 'Upload' : 'Upload Anonymously' }
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>
