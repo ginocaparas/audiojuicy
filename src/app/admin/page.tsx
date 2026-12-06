@@ -4,9 +4,12 @@ import { useAuth } from '@/hooks/use-auth';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Loader2, ArrowLeft, CloudUpload } from 'lucide-react';
+import { Loader2, ArrowLeft, CloudUpload, Clock } from 'lucide-react';
 import Image from 'next/image';
 import { useToast } from '@/hooks/use-toast';
+import { getAudioList } from '@/app/actions';
+import { db } from '@/lib/firebase';
+import { doc, updateDoc } from 'firebase/firestore';
 
 export default function AdminPage() {
   const { user, isAdmin, loading, signInWithGoogle, signOut } = useAuth();
@@ -14,6 +17,46 @@ export default function AdminPage() {
   const { toast } = useToast();
   const [isMigrating, setIsMigrating] = useState(false);
   const [migrationSummary, setMigrationSummary] = useState<string | null>(null);
+  const [isSyncingDurations, setIsSyncingDurations] = useState(false);
+
+  const handleSyncDurations = async () => {
+    setIsSyncingDurations(true);
+    setMigrationSummary(null);
+    try {
+      const list = await getAudioList();
+      const missing = list.filter((item) => typeof item.durationSeconds !== 'number' || item.durationSeconds <= 0);
+      if (missing.length === 0) {
+        setMigrationSummary('All audio cards already have durationSeconds saved.');
+        return;
+      }
+
+      const audioCtx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+      let updated = 0;
+
+      for (const item of missing) {
+        const src = item.url.includes('firebasestorage.googleapis.com')
+          ? item.url
+          : `/api/r2/audio/${item.storagePath}`;
+        const res = await fetch(src);
+        if (!res.ok) continue;
+        const buffer = await audioCtx.decodeAudioData(await res.arrayBuffer());
+        const secs = Math.round(buffer.duration);
+        await updateDoc(doc(db, 'audio', item.id), { durationSeconds: secs });
+        updated += 1;
+      }
+
+      await audioCtx.close().catch(() => {});
+      const msg = `Synced durations for ${updated} audio card(s).`;
+      setMigrationSummary(msg);
+      toast({ title: 'Durations Synced', description: msg });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to sync durations.';
+      setMigrationSummary(message);
+      toast({ variant: 'destructive', title: 'Sync Failed', description: message });
+    } finally {
+      setIsSyncingDurations(false);
+    }
+  };
 
   const handleMigrateToR2 = async () => {
     if (!user) return;
@@ -59,13 +102,22 @@ export default function AdminPage() {
             <p className="text-sm text-muted-foreground">Signed in as {user.email}</p>
           </div>
 
-          <Button onClick={handleMigrateToR2} className="w-full" disabled={isMigrating}>
+          <Button onClick={handleMigrateToR2} className="w-full" disabled={isMigrating || isSyncingDurations}>
             {isMigrating ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             ) : (
               <CloudUpload className="mr-2 h-4 w-4" />
             )}
             {isMigrating ? 'Migrating Legacy Audio...' : 'Migrate Legacy Audio to Cloudflare R2'}
+          </Button>
+
+          <Button onClick={handleSyncDurations} variant="outline" className="w-full" disabled={isSyncingDurations || isMigrating}>
+            {isSyncingDurations ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Clock className="mr-2 h-4 w-4" />
+            )}
+            {isSyncingDurations ? 'Syncing Durations...' : 'Sync Missing Audio Durations'}
           </Button>
 
           {migrationSummary && (

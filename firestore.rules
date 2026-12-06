@@ -16,13 +16,25 @@ service cloud.firestore {
     //   - url: string (required, valid http(s) URL, 1..2048 chars)
     //   - storagePath: string (required, 1..500 chars)
     //   - createdAt: timestamp (required, equals request.time on create, immutable on update)
-    //   - durationSeconds: number (optional, 0..300 seconds, immutable on update)
+    //   - durationSeconds: number (optional, 0..300 seconds, admin-updatable for backfill)
     //
     // Collection: uploadCounts
     // Document ID: {ipKey} (client IP address string)
     // Fields:
     //   - count: int (required, 1 on create, 1..10 on update)
     //   - lastUploadDate: timestamp (required, equals request.time on create and update)
+    //
+    // Collection: users
+    // Document ID: {userId} (Firebase Auth UID)
+    // Fields:
+    //   - username: string (required, 3..24 chars)
+    //   - createdAt: timestamp (required, equals request.time on create, immutable on update)
+    //
+    // Collection: usernames
+    // Document ID: {username} (claimed username string)
+    // Fields:
+    //   - uid: string (required, equals request.auth.uid, immutable)
+    //   - createdAt: timestamp (required, equals request.time, immutable)
     //
     // ===============================================================
 
@@ -32,6 +44,14 @@ service cloud.firestore {
 
     function isAuthenticated() {
       return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.uid;
     }
 
     function isAdmin() {
@@ -87,6 +107,25 @@ service cloud.firestore {
              data.lastUploadDate == request.time;
     }
 
+    function isValidUser(data) {
+      let allowedFields = ['username', 'createdAt'];
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(allowedFields) &&
+             data.username is string &&
+             data.username.size() >= 3 &&
+             data.username.size() <= 24 &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidUsername(data) {
+      let allowedFields = ['uid', 'createdAt'];
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(allowedFields) &&
+             data.uid is string &&
+             data.uid == request.auth.uid &&
+             data.createdAt == request.time;
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -97,10 +136,10 @@ service cloud.firestore {
       allow create: if isValidAudio(request.resource.data) &&
                        request.resource.data.createdAt == request.time;
 
-      // Admin-only updates (restricted to R2 migration fields) and deletes
+      // Admin-only updates (restricted to R2 migration & duration backfill fields) and deletes
       allow update: if isAdmin() &&
                        isValidAudio(request.resource.data) &&
-                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['url', 'storagePath']);
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['url', 'storagePath', 'durationSeconds']);
       allow delete: if isAdmin();
     }
 
@@ -111,6 +150,26 @@ service cloud.firestore {
                        request.resource.data.count == 1;
       allow update: if isValidUploadCount(request.resource.data);
       allow delete: if isAdmin();
+    }
+
+    match /users/{userId} {
+      // Private user profile (no passwords or emails stored here; owner-only read/write)
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidUser(request.resource.data) &&
+                       request.resource.data.createdAt == request.time;
+      allow update: if isOwner(userId) &&
+                       isValidUser(request.resource.data) &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['username']);
+      allow delete: if isAdmin() || isOwner(userId);
+    }
+
+    match /usernames/{username} {
+      // Username uniqueness lookup (get-only, no list enumeration)
+      allow get: if true;
+      allow create: if isAuthenticated() &&
+                       isValidUsername(request.resource.data);
+      allow delete: if isAdmin() || isDocOwner();
     }
 
     // Default deny all other paths
