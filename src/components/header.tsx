@@ -48,7 +48,7 @@ export function Header() {
           <UploadAudioDialog>
             <Button>
               <UploadCloud className="mr-2 h-5 w-5" />
-              Upload
+              Record/Upload
             </Button>
           </UploadAudioDialog>
 
