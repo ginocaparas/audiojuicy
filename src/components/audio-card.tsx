@@ -43,7 +43,7 @@ export function AudioCard({ audio, deleteAudioFromList }: AudioCardProps) {
   const [isDeleting, setIsDeleting] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const { toast } = useToast();
-  const { isAdmin } = useAuth();
+  const { user, isAdmin } = useAuth();
 
   const handleDownload = async () => {
     if (!audioContext) {
@@ -80,20 +80,37 @@ export function AudioCard({ audio, deleteAudioFromList }: AudioCardProps) {
   const handleDelete = async () => {
     setIsDeleting(true);
     try {
+      if (audio.url.includes('firebasestorage.googleapis.com')) {
         const fileRef = ref(storage, audio.storagePath);
         await deleteObject(fileRef);
+      } else {
+        const idToken = user ? await user.getIdToken() : '';
+        const response = await fetch('/api/r2/delete', {
+          method: 'DELETE',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({ storagePath: audio.storagePath }),
+        });
 
-        await deleteDoc(doc(db, 'audio', audio.id));
+        if (!response.ok) {
+          const errBody = await response.json().catch(() => ({}));
+          throw new Error(errBody.error || 'Failed to delete audio from R2.');
+        }
+      }
 
-        deleteAudioFromList(audio.id);
-        toast({ title: 'Success', description: 'Audio whisper deleted.' });
-    } catch(error) {
-        console.error("Delete error:", error);
-        toast({ variant: 'destructive', title: 'Delete failed', description: 'Could not delete audio.' });
+      await deleteDoc(doc(db, 'audio', audio.id));
+
+      deleteAudioFromList(audio.id);
+      toast({ title: 'Success', description: 'Audio whisper deleted.' });
+    } catch (error) {
+      console.error('Delete error:', error);
+      toast({ variant: 'destructive', title: 'Delete failed', description: 'Could not delete audio.' });
     } finally {
-        setIsDeleting(false);
+      setIsDeleting(false);
     }
-  }
+  };
 
   const isTruncated = audio.description.length > 100;
   const descriptionText = isTruncated && !isExpanded ? `${audio.description.substring(0, 100)}...` : audio.description;

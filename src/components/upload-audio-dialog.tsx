@@ -19,8 +19,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import type { AudioData } from '@/components/audio-list';
-import { storage, db } from '@/lib/firebase';
-import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
+import { db } from '@/lib/firebase';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { getAITags, checkAndIncrementUploadCount } from '@/app/actions';
 import { audioBufferToWav } from '@/lib/wav-encoder';
@@ -206,63 +205,73 @@ export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
         }
     }
     
-    const uniqueFileName = `${Date.now()}.webm`;
-    const storagePath = `audio/${uniqueFileName}`;
-    const storageRef = ref(storage, storagePath);
-    
-    // Explicitly create the blob with the correct MIME type
     const uploadableBlob = new Blob([audioBlob], { type: 'audio/webm' });
 
-    const uploadTask = uploadBytesResumable(storageRef, uploadableBlob, { contentType: 'audio/webm' });
+    try {
+      const presignResponse = await fetch('/api/r2/upload-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contentType: 'audio/webm',
+          fileSize: uploadableBlob.size,
+        }),
+      });
 
-    uploadTask.on('state_changed',
-      (snapshot) => {
-        const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-        setUploadProgress(progress);
-      },
-      (error) => {
-        console.error('Upload error', error);
-        toast({
-            variant: 'destructive',
-            title: 'Upload Failed',
-            description: 'Could not upload your audio to the server. Please check your storage rules.',
-        });
-        setRecordingState('recorded');
-      },
-      async () => {
-        try {
-          const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-
-          const docRef = await addDoc(collection(db, 'audio'), {
-            title,
-            description,
-            tags,
-            url: downloadURL,
-            storagePath,
-            createdAt: serverTimestamp(),
-          });
-          
-          setRecordingState('success');
-          toast({
-              title: 'Upload Successful',
-              description: 'Your audio has been shared.'
-          });
-          router.refresh();
-          setTimeout(() => {
-            setOpen(false);
-          }, 1000);
-
-        } catch (error) {
-            console.error('Error saving metadata:', error);
-             toast({
-                variant: 'destructive',
-                title: 'Upload Failed',
-                description: 'Failed to save audio details. Please try again.',
-            });
-            setRecordingState('recorded');
-        }
+      if (!presignResponse.ok) {
+        const errBody = await presignResponse.json().catch(() => ({}));
+        throw new Error(errBody.error || 'Failed to prepare upload.');
       }
-    );
+
+      const { uploadUrl, publicUrl, storagePath } = await presignResponse.json();
+
+      await new Promise<void>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('PUT', uploadUrl);
+        xhr.setRequestHeader('Content-Type', 'audio/webm');
+        xhr.upload.onprogress = (event) => {
+          if (event.lengthComputable) {
+            setUploadProgress((event.loaded / event.total) * 100);
+          }
+        };
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            resolve();
+          } else {
+            reject(new Error(`Upload failed with HTTP ${xhr.status}`));
+          }
+        };
+        xhr.onerror = () => reject(new Error('Network error during upload.'));
+        xhr.send(uploadableBlob);
+      });
+
+      await addDoc(collection(db, 'audio'), {
+        title,
+        description,
+        tags,
+        url: publicUrl,
+        storagePath,
+        createdAt: serverTimestamp(),
+      });
+
+      setRecordingState('success');
+      toast({
+        title: 'Upload Successful',
+        description: 'Your audio has been shared.',
+      });
+      router.refresh();
+      setTimeout(() => {
+        setOpen(false);
+      }, 1000);
+    } catch (error) {
+      console.error('Upload error', error);
+      const message = error instanceof Error ? error.message : 'Could not upload your audio to the server.';
+      toast({
+        variant: 'destructive',
+        title: 'Upload Failed',
+        description: message,
+      });
+      setRecordingState('recorded');
+    }
   };
 
   const resetState = () => {
