@@ -17,6 +17,12 @@ service cloud.firestore {
     //   - storagePath: string (required, 1..500 chars)
     //   - createdAt: timestamp (required, equals request.time on create, immutable on update)
     //
+    // Collection: uploadCounts
+    // Document ID: {ipKey} (client IP address string)
+    // Fields:
+    //   - count: int (required, 1 on create, 1..10 on update)
+    //   - lastUploadDate: timestamp (required, equals request.time on create and update)
+    //
     // ===============================================================
 
     // ===============================================================
@@ -67,6 +73,16 @@ service cloud.firestore {
              data.createdAt is timestamp;
     }
 
+    function isValidUploadCount(data) {
+      let allowedFields = ['count', 'lastUploadDate'];
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(allowedFields) &&
+             data.count is int &&
+             data.count >= 1 &&
+             data.count <= 10 &&
+             data.lastUploadDate == request.time;
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -81,6 +97,15 @@ service cloud.firestore {
       allow update: if isAdmin() &&
                        isValidAudio(request.resource.data) &&
                        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['url', 'storagePath']);
+      allow delete: if isAdmin();
+    }
+
+    match /uploadCounts/{ipKey} {
+      // Daily anonymous upload rate-limit tracking per IP (get-only, no list enumeration)
+      allow get: if true;
+      allow create: if isValidUploadCount(request.resource.data) &&
+                       request.resource.data.count == 1;
+      allow update: if isValidUploadCount(request.resource.data);
       allow delete: if isAdmin();
     }
 

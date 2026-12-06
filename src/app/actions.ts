@@ -3,7 +3,7 @@
 
 import { generateAudioTags } from '@/ai/flows/generate-audio-tags';
 import type { GenerateAudioTagsInput } from '@/ai/flows/generate-audio-tags';
-import { collection, getDocs, orderBy, query, doc, getDoc, setDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { collection, getDocs, orderBy, query, limit, doc, getDoc, setDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { AudioData } from '@/components/audio-list';
 import { headers } from 'next/headers';
@@ -23,7 +23,7 @@ export async function getAITags(input: GenerateAudioTagsInput) {
 export async function getAudioList(): Promise<AudioData[]> {
     try {
         const audioCollection = collection(db, 'audio');
-        const q = query(audioCollection, orderBy('createdAt', 'desc'));
+        const q = query(audioCollection, orderBy('createdAt', 'desc'), limit(50));
         const querySnapshot = await getDocs(q);
         const fetchedAudio = querySnapshot.docs.map(doc => {
             const data = doc.data();
@@ -48,16 +48,19 @@ export async function getAudioList(): Promise<AudioData[]> {
 export async function checkAndIncrementUploadCount(): Promise<{ success: boolean; error?: string }> {
   const UPLOAD_LIMIT = 10;
   const headersList = await headers();
-  const ip = headersList.get('x-forwarded-for') || 'unknown';
+  const rawIp =
+    headersList.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    headersList.get('x-real-ip')?.trim() ||
+    'unknown';
 
-  if (ip === 'unknown') {
-    // Cannot determine IP, so we can't enforce the limit.
-    // In a production app you might want to block this. For now, we'll allow it.
+  if (rawIp === 'unknown') {
+    // Cannot determine IP (e.g. direct localhost without proxy headers).
     return { success: true };
   }
 
+  const ipKey = rawIp.replace(/[^a-zA-Z0-9._-]/g, '_');
   const uploadCountsRef = collection(db, 'uploadCounts');
-  const userDocRef = doc(uploadCountsRef, ip);
+  const userDocRef = doc(uploadCountsRef, ipKey);
 
   try {
     const docSnap = await getDoc(userDocRef);

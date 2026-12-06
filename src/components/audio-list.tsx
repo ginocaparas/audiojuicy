@@ -36,6 +36,23 @@ export function AudioList({ initialAudioList }: AudioListProps) {
       setIsLoading(false);
     }
   }, [initialAudioList]);
+
+  useEffect(() => {
+    const handleAudioUploaded = (event: Event) => {
+      const customEvent = event as CustomEvent<AudioData>;
+      const newAudio = customEvent.detail;
+      if (!newAudio?.id) return;
+      setAudioList((prevList) => {
+        if (prevList.some((item) => item.id === newAudio.id)) {
+          return prevList;
+        }
+        return [{ ...newAudio, createdAt: new Date(newAudio.createdAt) }, ...prevList];
+      });
+    };
+
+    window.addEventListener('audio:uploaded', handleAudioUploaded);
+    return () => window.removeEventListener('audio:uploaded', handleAudioUploaded);
+  }, []);
   
   const addAudio = (newAudio: AudioData) => {
     setAudioList(prevList => [{...newAudio, createdAt: new Date(newAudio.createdAt)}, ...prevList]);

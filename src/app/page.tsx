@@ -3,6 +3,7 @@ import { Header } from '@/components/header';
 import { AudioList } from '@/components/audio-list';
 import { getAudioList } from '@/app/actions';
 
+export const dynamic = 'force-dynamic';
 
 export default async function Home() {
   const initialAudioList = await getAudioList();
