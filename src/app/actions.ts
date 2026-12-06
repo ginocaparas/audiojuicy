@@ -1,6 +1,7 @@
 
 'use server';
 
+import { cache } from 'react';
 import { generateAudioTags } from '@/ai/flows/generate-audio-tags';
 import type { GenerateAudioTagsInput } from '@/ai/flows/generate-audio-tags';
 import { collection, getDocs, orderBy, query, limit, where, doc, getDoc, setDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
@@ -104,7 +105,7 @@ export async function getAudioListByUsername(username: string): Promise<AudioDat
     }
 }
 
-export async function getAudioById(id: string): Promise<AudioData | null> {
+export const getAudioById = cache(async (id: string): Promise<AudioData | null> => {
     if (!id) return null;
     try {
         const docSnap = await getDoc(doc(db, 'audio', id));
@@ -126,7 +127,7 @@ export async function getAudioById(id: string): Promise<AudioData | null> {
         console.error("Error fetching audio by id:", error);
         return null;
     }
-}
+});
 
 export async function checkAndIncrementUploadCount(): Promise<{ success: boolean; error?: string }> {
   const UPLOAD_LIMIT = 10;

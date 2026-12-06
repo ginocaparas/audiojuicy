@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, Tag } from 'lucide-react';
@@ -17,6 +18,52 @@ function formatDuration(seconds?: number) {
   const mins = Math.floor(total / 60);
   const secs = total % 60;
   return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const audio = await getAudioById(id);
+
+  if (!audio) {
+    return {
+      title: 'Recording Not Found | AudioJuicy',
+      description: 'This audio recording could not be found.',
+    };
+  }
+
+  const formattedDuration = formatDuration(audio.durationSeconds);
+  const uploader = audio.username ? `@${audio.username}` : 'Anonymous';
+  const title = `${audio.title}${formattedDuration ? ` (${formattedDuration})` : ''}`;
+  const description = audio.description
+    ? `${audio.description} — by ${uploader}`
+    : `Uploaded by ${uploader} on AudioJuicy`;
+  const playbackSrc = audio.url.includes('firebasestorage.googleapis.com')
+    ? audio.url
+    : `/api/r2/audio/${audio.storagePath}`;
+
+  return {
+    title: `${title} | AudioJuicy`,
+    description,
+    openGraph: {
+      title,
+      description,
+      url: `/audio/${audio.id}`,
+      siteName: 'AudioJuicy',
+      type: 'website',
+      images: ['/images/audiojuicy-logo.png'],
+      audio: [{ url: playbackSrc, type: 'audio/webm' }],
+    },
+    twitter: {
+      card: 'summary',
+      title,
+      description,
+      images: ['/images/audiojuicy-logo.png'],
+    },
+  };
 }
 
 export default async function AudioDetailPage({
