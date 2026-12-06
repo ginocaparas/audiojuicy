@@ -4,7 +4,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Loader2, ArrowLeft, CloudUpload, Clock } from 'lucide-react';
+import { Loader2, ArrowLeft, Clock } from 'lucide-react';
 import Image from 'next/image';
 import { useToast } from '@/hooks/use-toast';
 import { getAudioList } from '@/app/actions';
@@ -15,18 +15,17 @@ export default function AdminPage() {
   const { user, isAdmin, loading, signInWithGoogle, signOut } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
-  const [isMigrating, setIsMigrating] = useState(false);
-  const [migrationSummary, setMigrationSummary] = useState<string | null>(null);
+  const [summary, setSummary] = useState<string | null>(null);
   const [isSyncingDurations, setIsSyncingDurations] = useState(false);
 
   const handleSyncDurations = async () => {
     setIsSyncingDurations(true);
-    setMigrationSummary(null);
+    setSummary(null);
     try {
       const list = await getAudioList();
       const missing = list.filter((item) => typeof item.durationSeconds !== 'number' || item.durationSeconds <= 0);
       if (missing.length === 0) {
-        setMigrationSummary('All audio cards already have durationSeconds saved.');
+        setSummary('All audio cards already have durationSeconds saved.');
         return;
       }
 
@@ -47,41 +46,14 @@ export default function AdminPage() {
 
       await audioCtx.close().catch(() => {});
       const msg = `Synced durations for ${updated} audio card(s).`;
-      setMigrationSummary(msg);
+      setSummary(msg);
       toast({ title: 'Durations Synced', description: msg });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to sync durations.';
-      setMigrationSummary(message);
+      setSummary(message);
       toast({ variant: 'destructive', title: 'Sync Failed', description: message });
     } finally {
       setIsSyncingDurations(false);
-    }
-  };
-
-  const handleMigrateToR2 = async () => {
-    if (!user) return;
-    setIsMigrating(true);
-    setMigrationSummary(null);
-    try {
-      const idToken = await user.getIdToken();
-      const response = await fetch('/api/r2/migrate', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${idToken}` },
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Migration failed.');
-      }
-
-      const msg = `Migrated ${data.migrated.length} file(s) to R2 (${data.skipped.length} skipped).`;
-      setMigrationSummary(msg);
-      toast({ title: 'Migration Complete', description: msg });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Migration failed.';
-      setMigrationSummary(message);
-      toast({ variant: 'destructive', title: 'Migration Failed', description: message });
-    } finally {
-      setIsMigrating(false);
     }
   };
 
@@ -98,20 +70,11 @@ export default function AdminPage() {
       <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
         <div className="w-full max-w-md space-y-4 rounded-lg border bg-card p-6">
           <div className="text-center">
-            <h1 className="text-2xl font-semibold tracking-tight">Admin Console</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">Admin Dashboard</h1>
             <p className="text-sm text-muted-foreground">Signed in as {user.email}</p>
           </div>
 
-          <Button onClick={handleMigrateToR2} className="w-full" disabled={isMigrating || isSyncingDurations}>
-            {isMigrating ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <CloudUpload className="mr-2 h-4 w-4" />
-            )}
-            {isMigrating ? 'Migrating Legacy Audio...' : 'Migrate Legacy Audio to Cloudflare R2'}
-          </Button>
-
-          <Button onClick={handleSyncDurations} variant="outline" className="w-full" disabled={isSyncingDurations || isMigrating}>
+          <Button onClick={handleSyncDurations} variant="outline" className="w-full" disabled={isSyncingDurations}>
             {isSyncingDurations ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             ) : (
@@ -120,8 +83,8 @@ export default function AdminPage() {
             {isSyncingDurations ? 'Syncing Durations...' : 'Sync Missing Audio Durations'}
           </Button>
 
-          {migrationSummary && (
-            <p className="text-center text-sm text-muted-foreground">{migrationSummary}</p>
+          {summary && (
+            <p className="text-center text-sm text-muted-foreground">{summary}</p>
           )}
 
           <div className="flex gap-2 pt-2">

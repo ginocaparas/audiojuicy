@@ -90,7 +90,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         router.push('/');
       } else {
         toast({ title: 'Signed In', description: 'Welcome, admin!' });
-        router.push('/');
       }
     } catch (error: any) {
       console.error('Google Sign-In Error:', error);

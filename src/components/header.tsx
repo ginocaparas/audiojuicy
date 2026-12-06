@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { KeyRound, LogOut, UploadCloud, User } from 'lucide-react';
+import { KeyRound, LogOut, Shield, UploadCloud, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { UploadAudioDialog } from '@/components/upload-audio-dialog';
 import { AuthDialog, ChangePasswordDialog } from '@/components/auth-dialog';
@@ -18,7 +18,7 @@ import {
 import Link from 'next/link';
 
 export function Header() {
-  const { user, username, isPasswordUser, signOut } = useAuth();
+  const { user, username, isAdmin, isPasswordUser, signOut } = useAuth();
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
 
   return (
@@ -73,6 +73,14 @@ export function Header() {
                     </div>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
+                  {isAdmin && (
+                    <DropdownMenuItem asChild>
+                      <Link href="/admin">
+                        <Shield className="mr-2 h-4 w-4" />
+                        <span>Admin Dashboard</span>
+                      </Link>
+                    </DropdownMenuItem>
+                  )}
                   {isPasswordUser && (
                     <DropdownMenuItem onClick={() => setChangePasswordOpen(true)}>
                       <KeyRound className="mr-2 h-4 w-4" />
