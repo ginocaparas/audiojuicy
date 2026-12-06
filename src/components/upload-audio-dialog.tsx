@@ -454,7 +454,10 @@ export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
           </p>
           <div className="flex items-center gap-2">
             {recordingState === 'idle' && (
-              <Button onClick={startRecording} variant="outline" className="w-full">
+              <Button
+                onClick={startRecording}
+                className="w-full bg-accent text-accent-foreground hover:bg-accent/90 hover:shadow-[0_0_16px_hsl(var(--accent)/0.65)] transition-all"
+              >
                 <Mic className="mr-2 h-4 w-4" /> Start Recording
               </Button>
             )}
@@ -594,7 +597,7 @@ export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
                 type="button"
                 disabled={recordingState === 'uploading' || recordingState === 'recording'}
                 onClick={() => fileInputRef.current?.click()}
-                className="text-xs text-primary hover:text-accent hover:underline disabled:opacity-50"
+                className="text-xs text-white hover:text-accent hover:underline disabled:opacity-50 transition-colors"
               >
                 Upload Audio File (maximum 5 minutes / 10MB)
               </button>
