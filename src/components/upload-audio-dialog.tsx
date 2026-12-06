@@ -33,7 +33,7 @@ interface UploadAudioDialogProps {
 
 type RecordingState = 'idle' | 'recording' | 'recorded' | 'uploading' | 'success';
 
-const RECORDING_LIMIT_MS = 15 * 60 * 1000; // 15 minutes
+const RECORDING_LIMIT_MS = 5 * 60 * 1000; // 5 minutes
 const URL_REGEX = /(((https?:\/\/)|(www\.))[^\s]+)/g;
 
 export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
@@ -46,6 +46,7 @@ export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
   const [recordingState, setRecordingState] = useState<RecordingState>('idle');
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [durationSeconds, setDurationSeconds] = useState<number>(0);
   const [uploadProgress, setUploadProgress] = useState(0);
   
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -82,7 +83,7 @@ export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
         }
       };
 
-      recorder.onstop = () => {
+      recorder.onstop = async () => {
         if (recordingTimeoutRef.current) {
             clearTimeout(recordingTimeoutRef.current);
             recordingTimeoutRef.current = null;
@@ -94,6 +95,15 @@ export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
         setRecordingState('recorded');
         streamRef.current?.getTracks().forEach(track => track.stop());
         streamRef.current = null;
+
+        try {
+          const ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+          const decoded = await ctx.decodeAudioData(await blob.arrayBuffer());
+          setDurationSeconds(Math.round(decoded.duration));
+          await ctx.close().catch(() => {});
+        } catch {
+          setDurationSeconds(0);
+        }
       };
 
       recorder.start();
@@ -102,7 +112,7 @@ export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
       recordingTimeoutRef.current = setTimeout(() => {
         toast({
             title: 'Recording Limit Reached',
-            description: 'Recording automatically stopped after 15 minutes.'
+            description: 'Recording automatically stopped after 5 minutes.'
         });
         stopRecording();
       }, RECORDING_LIMIT_MS);
@@ -209,6 +219,7 @@ export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
         tags,
         url: publicUrl,
         storagePath,
+        durationSeconds,
         createdAt: serverTimestamp(),
       });
 
@@ -221,6 +232,7 @@ export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
             tags,
             url: publicUrl,
             storagePath,
+            durationSeconds,
             createdAt: new Date().toISOString(),
           },
         })
@@ -270,6 +282,7 @@ export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
       setNewTag('');
       setAudioUrl(null);
       setAudioBlob(null);
+      setDurationSeconds(0);
       setRecordingState('idle');
       setUploadProgress(0);
       mediaRecorderRef.current = null;
@@ -290,7 +303,7 @@ export function UploadAudioDialog({ children }: UploadAudioDialogProps) {
         <DialogHeader>
           <DialogTitle>Share an AudioJuicy Whisper</DialogTitle>
           <DialogDescription>
-            Record and upload anonymously. Your recording will appear on the public feed. Max 15 mins.
+            Record and upload anonymously. Your recording will appear on the public feed. Max 5 mins.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 py-4">

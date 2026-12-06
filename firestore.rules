@@ -16,6 +16,7 @@ service cloud.firestore {
     //   - url: string (required, valid http(s) URL, 1..2048 chars)
     //   - storagePath: string (required, 1..500 chars)
     //   - createdAt: timestamp (required, equals request.time on create, immutable on update)
+    //   - durationSeconds: number (optional, 0..300 seconds, immutable on update)
     //
     // Collection: uploadCounts
     // Document ID: {ipKey} (client IP address string)
@@ -62,15 +63,18 @@ service cloud.firestore {
     // ===============================================================
 
     function isValidAudio(data) {
-      let allowedFields = ['title', 'description', 'tags', 'url', 'storagePath', 'createdAt'];
+      let requiredFields = ['title', 'description', 'tags', 'url', 'storagePath', 'createdAt'];
+      let allowedFields = ['title', 'description', 'tags', 'url', 'storagePath', 'createdAt', 'durationSeconds'];
       return hasOnlyAllowedFields(allowedFields) &&
-             hasRequiredFields(allowedFields) &&
+             hasRequiredFields(requiredFields) &&
              data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
              data.description is string && data.description.size() <= 5000 &&
              isValidList(data.tags, 20) &&
              isValidUrl(data.url) &&
              data.storagePath is string && data.storagePath.size() >= 1 && data.storagePath.size() <= 500 &&
-             data.createdAt is timestamp;
+             data.createdAt is timestamp &&
+             (!('durationSeconds' in data) ||
+              (data.durationSeconds is number && data.durationSeconds >= 0 && data.durationSeconds <= 300));
     }
 
     function isValidUploadCount(data) {

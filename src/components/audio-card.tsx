@@ -42,8 +42,18 @@ export function AudioCard({ audio, deleteAudioFromList }: AudioCardProps) {
   const [isDownloading, setIsDownloading] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
+  const [durationSeconds, setDurationSeconds] = useState<number | null>(
+    typeof audio.durationSeconds === 'number' ? audio.durationSeconds : null
+  );
   const { toast } = useToast();
   const { user, isAdmin } = useAuth();
+
+  const formatDuration = (seconds: number) => {
+    const total = Math.max(0, Math.round(seconds));
+    const mins = Math.floor(total / 60);
+    const secs = total % 60;
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  };
   const playbackSrc = audio.url.includes('firebasestorage.googleapis.com')
     ? audio.url
     : `/api/r2/audio/${audio.storagePath}`;
@@ -122,7 +132,14 @@ export function AudioCard({ audio, deleteAudioFromList }: AudioCardProps) {
   return (
     <Card className="flex flex-col bg-card/50">
       <CardHeader>
-        <CardTitle>{audio.title}</CardTitle>
+        <CardTitle>
+          {audio.title}
+          {durationSeconds !== null && durationSeconds > 0 && (
+            <span className="ml-2 text-base font-normal text-muted-foreground">
+              ({formatDuration(durationSeconds)})
+            </span>
+          )}
+        </CardTitle>
         <CardDescription>
             {descriptionText}
             {isTruncated && (
@@ -140,47 +157,50 @@ export function AudioCard({ audio, deleteAudioFromList }: AudioCardProps) {
             ))}
         </div>
         <div className="mt-auto pt-4">
-            <AudioPlayer src={playbackSrc} />
+            <AudioPlayer
+              src={playbackSrc}
+              onDurationLoaded={(secs) => setDurationSeconds(secs)}
+            />
         </div>
       </CardContent>
-      <CardFooter className="p-3 pt-0 flex gap-2">
-         <DropdownMenu>
+      {isAdmin && (
+        <CardFooter className="p-3 pt-0 flex gap-2">
+          <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                 <Button variant="outline" size="sm" className="w-full" disabled={isDownloading}>
-                    {isDownloading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
-                    Download
-                </Button>
+              <Button variant="outline" size="sm" className="w-full" disabled={isDownloading}>
+                {isDownloading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+                Download
+              </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuItem onClick={handleDownload}>
-                    <FileType className="mr-2 h-4 w-4" />
-                    <span>Download as WAV</span>
-                </DropdownMenuItem>
+              <DropdownMenuItem onClick={handleDownload}>
+                <FileType className="mr-2 h-4 w-4" />
+                <span>Download as WAV</span>
+              </DropdownMenuItem>
             </DropdownMenuContent>
-        </DropdownMenu>
+          </DropdownMenu>
 
-        {isAdmin && (
-            <AlertDialog>
-                <AlertDialogTrigger asChild>
-                    <Button variant="destructive" size="sm" disabled={isDeleting}>
-                        {isDeleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                    </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                        This action cannot be undone. This will permanently delete this audio whisper from the servers.
-                    </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleDelete}>Delete</AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
-        )}
-      </CardFooter>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="destructive" size="sm" disabled={isDeleting}>
+                {isDeleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  This action cannot be undone. This will permanently delete this audio whisper from the servers.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleDelete}>Delete</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </CardFooter>
+      )}
     </Card>
   );
 }

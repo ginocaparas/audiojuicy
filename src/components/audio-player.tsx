@@ -8,12 +8,13 @@ import { Slider } from '@/components/ui/slider';
 
 interface AudioPlayerProps {
   src: string;
+  onDurationLoaded?: (seconds: number) => void;
 }
 
 // Create a single, shared AudioContext
 const audioContext = typeof window !== 'undefined' ? new window.AudioContext() : null;
 
-export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
+export const AudioPlayer: FC<AudioPlayerProps> = ({ src, onDurationLoaded }) => {
   const sourceRef = useRef<AudioBufferSourceNode | null>(null);
   const audioBufferRef = useRef<AudioBuffer | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -88,6 +89,7 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({ src }) => {
       audioBufferRef.current = decodedData;
       durationRef.current = decodedData.duration;
       setDuration(decodedData.duration);
+      onDurationLoaded?.(decodedData.duration);
       return decodedData;
     } catch {
       setErrorMessage('Failed to load or decode audio.');

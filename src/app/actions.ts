@@ -34,6 +34,7 @@ export async function getAudioList(): Promise<AudioData[]> {
                 tags: data.tags,
                 url: data.url,
                 storagePath: data.storagePath,
+                durationSeconds: typeof data.durationSeconds === 'number' ? data.durationSeconds : undefined,
                 // Convert Firestore Timestamp to Date, then to ISO string
                 createdAt: data.createdAt.toDate().toISOString(),
             };

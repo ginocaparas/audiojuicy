@@ -17,6 +17,7 @@ export interface AudioData {
   tags: string[];
   url: string;
   storagePath: string;
+  durationSeconds?: number;
   createdAt: any;
 }
 
