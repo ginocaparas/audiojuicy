@@ -38,6 +38,13 @@ service cloud.firestore {
     //   - uid: string (required, equals request.auth.uid, immutable)
     //   - createdAt: timestamp (required, equals request.time, immutable)
     //
+    // Collection: siteConfig
+    // Document ID: {docId} (e.g. announcement)
+    // Fields:
+    //   - contentHtml: string (required, 0..5000 chars)
+    //   - enabled: bool (required)
+    //   - updatedAt: timestamp (required, equals request.time on create and update)
+    //
     // ===============================================================
 
     // ===============================================================
@@ -132,6 +139,16 @@ service cloud.firestore {
              data.createdAt == request.time;
     }
 
+    function isValidSiteConfig(data) {
+      let allowedFields = ['contentHtml', 'enabled', 'updatedAt'];
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(allowedFields) &&
+             data.contentHtml is string &&
+             data.contentHtml.size() <= 5000 &&
+             data.enabled is bool &&
+             data.updatedAt == request.time;
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -179,6 +196,13 @@ service cloud.firestore {
       allow create: if isAuthenticated() &&
                        isValidUsername(request.resource.data);
       allow delete: if isAdmin() || isDocOwner();
+    }
+
+    match /siteConfig/{docId} {
+      // Public site-wide configuration (e.g. announcement banner); admin-only writes
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidSiteConfig(request.resource.data);
+      allow delete: if isAdmin();
     }
 
     // Default deny all other paths

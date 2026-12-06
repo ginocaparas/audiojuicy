@@ -4,9 +4,11 @@ import { useState, useMemo, useEffect } from 'react';
 import { AudioCard } from '@/components/audio-card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { ChevronLeft, ChevronRight, Disc3, Search, UserRound } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Disc3, Megaphone, Search, UserRound } from 'lucide-react';
 import Image from 'next/image';
 import { Skeleton } from '@/components/ui/skeleton';
+import type { AnnouncementData } from '@/app/actions';
+import { sanitizeAnnouncementHtml } from '@/lib/sanitize-html';
 
 export interface AudioData {
   id: string;
@@ -23,11 +25,12 @@ export interface AudioData {
 
 interface AudioListProps {
   initialAudioList: AudioData[];
+  initialAnnouncement?: AnnouncementData | null;
 }
 
 const PAGE_SIZE = 6;
 
-export function AudioList({ initialAudioList }: AudioListProps) {
+export function AudioList({ initialAudioList, initialAnnouncement = null }: AudioListProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [audioList, setAudioList] = useState(
@@ -82,8 +85,13 @@ export function AudioList({ initialAudioList }: AudioListProps) {
     return filteredAudioList.slice(start, start + PAGE_SIZE);
   }, [filteredAudioList, safePage]);
 
+  const sanitizedAnnouncementHtml = useMemo(() => {
+    if (!initialAnnouncement?.enabled || !initialAnnouncement.contentHtml) return '';
+    return sanitizeAnnouncementHtml(initialAnnouncement.contentHtml);
+  }, [initialAnnouncement]);
+
   return (
-    <div className="container mx-auto px-4 md:px-6 py-8 space-y-12">
+    <div className="container mx-auto px-4 md:px-6 py-8 space-y-10">
       <div className="max-w-2xl mx-auto">
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
@@ -99,6 +107,23 @@ export function AudioList({ initialAudioList }: AudioListProps) {
           />
         </div>
       </div>
+
+      {/* Announcement Banner */}
+      {sanitizedAnnouncementHtml && (
+        <div
+          role="region"
+          aria-label="Announcement"
+          className="rounded-lg border-2 border-accent bg-[#3b0a24] p-4 text-white shadow-sm"
+        >
+          <div className="flex items-start gap-3">
+            <Megaphone className="h-5 w-5 shrink-0 text-accent mt-0.5" />
+            <div
+              className="text-sm leading-relaxed text-white [&_a]:underline [&_a]:text-pink-200 hover:[&_a]:text-white [&_p]:mb-1 last:[&_p]:mb-0"
+              dangerouslySetInnerHTML={{ __html: sanitizedAnnouncementHtml }}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Latest Uploads */}
       <section aria-labelledby="latest-uploads-heading">

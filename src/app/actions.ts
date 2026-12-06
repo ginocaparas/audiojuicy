@@ -129,6 +129,26 @@ export const getAudioById = cache(async (id: string): Promise<AudioData | null> 
     }
 });
 
+export interface AnnouncementData {
+    contentHtml: string;
+    enabled: boolean;
+}
+
+export async function getAnnouncement(): Promise<AnnouncementData | null> {
+    try {
+        const docSnap = await getDoc(doc(db, 'siteConfig', 'announcement'));
+        if (!docSnap.exists()) return null;
+        const data = docSnap.data();
+        return {
+            contentHtml: typeof data.contentHtml === 'string' ? data.contentHtml : '',
+            enabled: Boolean(data.enabled),
+        };
+    } catch (error) {
+        console.error("Error fetching announcement:", error);
+        return null;
+    }
+}
+
 export async function checkAndIncrementUploadCount(): Promise<{ success: boolean; error?: string }> {
   const UPLOAD_LIMIT = 10;
   const headersList = await headers();
