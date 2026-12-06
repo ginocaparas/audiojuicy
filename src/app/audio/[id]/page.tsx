@@ -54,14 +54,12 @@ export async function generateMetadata({
       url: `/audio/${audio.id}`,
       siteName: 'AudioJuicy',
       type: 'website',
-      images: ['/images/audiojuicy-logo.png'],
       audio: [{ url: playbackSrc, type: 'audio/webm' }],
     },
     twitter: {
-      card: 'summary',
+      card: 'summary_large_image',
       title,
       description,
-      images: ['/images/audiojuicy-logo.png'],
     },
   };
 }
